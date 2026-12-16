@@ -1,0 +1,110 @@
+"""Stateless, read-only Streamable HTTP MCP transport."""
+import json
+from datetime import timedelta
+from django.db import DatabaseError
+from django.db.models import Count, Sum
+from django.http import HttpResponse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from store.models import CraftsmanSurvey, CatalogueProduct, DailyPublicEvent, WorkshopVisit
+from .craftsman_survey import draft_summary
+from .mcp_oauth import authenticated, origin, reply
+
+VERSIONS=("2025-03-26","2025-06-18","2025-11-25")
+def tool(name, description, properties=None, required=None):
+    return {"name":name,"description":description,"inputSchema":{"type":"object","properties":properties or {},
+        "required":required or [],"additionalProperties":False},
+        "annotations":{"readOnlyHint":True,"destructiveHint":False,"idempotentHint":True,"openWorldHint":False},
+        "securitySchemes":[{"type":"oauth2","scopes":["mcp:read"]}]}
+
+TOOLS=[
+    tool("list_craftsman_surveys","List private LIMONA craftsman questionnaires and submission progress."),
+    tool("get_craftsman_survey","Read exact submitted answers (or draft if unfinished), including meter and piece prices in GEL. Never treat drafts as confirmed.",{"survey_id":{"type":"integer","minimum":1}},["survey_id"]),
+    tool("list_products","List catalogue products, publication status, prices and specifications; includes unpublished drafts.",{"offset":{"type":"integer","minimum":0,"maximum":100000},"limit":{"type":"integer","minimum":1,"maximum":100}}),
+    tool("get_analytics","Aggregate public page and interaction counts. Counts are not unique visitors.",{"days":{"type":"integer","minimum":1,"maximum":90}}),
+    tool("get_workshop_visits","Aggregate manually recorded workshop visits and orders by reported source.",{"days":{"type":"integer","minimum":1,"maximum":90}}),
+]
+def integer(args,key,default,min_value,max_value):
+    value=args.get(key,default)
+    if type(value) is not int or not min_value<=value<=max_value:
+        raise ValueError("Invalid "+key)
+    return value
+
+def invoke(name,args):
+    schemas={t["name"]:t["inputSchema"] for t in TOOLS}
+    if name not in schemas or not isinstance(args,dict) or set(args)-set(schemas[name]["properties"]):
+        raise ValueError("Unknown tool or arguments")
+    if name=="list_craftsman_surveys":
+        return {"surveys":list(CraftsmanSurvey.objects.order_by("-created_at").values("id","label","active","created_at","draft_saved_at","submitted_at")[:100])}
+    if name=="get_craftsman_survey":
+        pk=integer(args,"survey_id",None,1,2147483647)
+        s=CraftsmanSurvey.objects.filter(pk=pk).first()
+        if not s:
+            raise ValueError("Survey not found")
+        return {"id":s.pk,"label":s.label,"submitted_at":s.submitted_at,"draft_saved_at":s.draft_saved_at,
+            "status":"submitted" if s.submitted_at else "draft" if s.draft_saved_at else "not_started",
+            "answers":s.answers if s.submitted_at else draft_summary(s.draft.get("values",{}))}
+    if name=="list_products":
+        offset=integer(args,"offset",0,0,100000)
+        limit=integer(args,"limit",50,1,100)
+        qs=CatalogueProduct.objects.order_by("position","id")
+        return {"total":qs.count(),"offset":offset,"products":list(qs.values("id","slug","name_ka","name_en","name_ru","category__name_ka","published","price","price_per_meter","price_per_piece","material","dimensions","thickness","colors","profile","dimension_limits")[offset:offset+limit])}
+    days=integer(args,"days",30,1,90)
+    today=timezone.localdate()
+    start=today-timedelta(days=days-1)
+    if name=="get_analytics":
+        rows=DailyPublicEvent.objects.filter(day__range=(start,today)).order_by("event").values("event").annotate(count=Sum("count"))
+        return {"from":start,"to":today,"events":list(rows)}
+    rows=WorkshopVisit.objects.filter(created_at__date__range=(start,today)).order_by("source","ordered").values("source","ordered").annotate(count=Count("id"))
+    return {"from":start,"to":today,"visits":list(rows)}
+
+def rpc_error(id,code,message,status=200):
+    return reply({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}},status)
+
+@csrf_exempt
+def mcp(request):
+    if request.headers.get("Origin") not in (None,origin(),"https://chatgpt.com"):
+        return reply({"error":"forbidden_origin"},403)
+    if not authenticated(request):
+        response=reply({"error":"unauthorized"},401)
+        response["WWW-Authenticate"]='Bearer resource_metadata="'+origin()+'/.well-known/oauth-protected-resource/mcp", scope="mcp:read"'
+        return response
+    if request.method!="POST":
+        return HttpResponse(status=405,headers={"Allow":"POST","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow"})
+    if request.content_type!="application/json" or len(request.body)>64000:
+        return rpc_error(None,-32600,"Invalid request",400)
+    if request.headers.get("MCP-Protocol-Version") not in (None,*VERSIONS):
+        return rpc_error(None,-32600,"Unsupported protocol version",400)
+    try:
+        msg=json.loads(request.body)
+    except ValueError:
+        return rpc_error(None,-32700,"Parse error",400)
+    if not isinstance(msg,dict) or msg.get("jsonrpc")!="2.0" or not isinstance(msg.get("method"),str):
+        return rpc_error(None,-32600,"Invalid request",400)
+    method=msg["method"]
+    id=msg.get("id")
+    params=msg.get("params",{})
+    if not isinstance(params,dict) or (id is not None and type(id) not in (str,int)):
+        return rpc_error(None,-32602,"Invalid params",400)
+    if "id" not in msg:
+        return HttpResponse(status=202,headers={"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow"})
+    if method=="initialize":
+        version=params.get("protocolVersion")
+        result={"protocolVersion":version if version in VERSIONS else VERSIONS[-1],
+            "capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"limona","version":"1.0.0"}}
+    elif method=="ping":
+        result={}
+    elif method=="tools/list":
+        result={"tools":TOOLS}
+    elif method=="tools/call":
+        try:
+            data=invoke(params.get("name"),params.get("arguments",{}))
+            from django.core.serializers.json import DjangoJSONEncoder
+            result={"content":[{"type":"text","text":json.dumps(data,cls=DjangoJSONEncoder,ensure_ascii=False)}]}
+        except (ValueError,TypeError):
+            result={"isError":True,"content":[{"type":"text","text":"Invalid tool or arguments; survey may not exist."}]}
+        except DatabaseError:
+            result={"isError":True,"content":[{"type":"text","text":"Database temporarily unavailable."}]}
+    else:
+        return rpc_error(id,-32601,"Method not found")
+    return reply({"jsonrpc":"2.0","id":id,"result":result})
