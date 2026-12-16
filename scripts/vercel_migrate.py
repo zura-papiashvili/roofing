@@ -25,7 +25,8 @@ def main():
     import django
     django.setup()
     from django.conf import settings
-    if not settings.DATABASE_URL:
+    database_url = os.environ.get("DATABASE_URL", "")
+    if not database_url:
         if settings.LIMONA_DEV_MODE:
             print("LIMONA: explicit development mode; database not connected, migrations skipped", flush=True)
             return
@@ -33,7 +34,7 @@ def main():
     from roofing.database_identity import validate_database_url
     import json
     print("LIMONA_DATABASE_IDENTITY " + json.dumps(
-        validate_database_url(settings.DATABASE_URL), sort_keys=True), flush=True)
+        validate_database_url(database_url), sort_keys=True), flush=True)
     from django.db import connection
     with connection.cursor() as cursor:
         cursor.execute("SELECT current_database(), current_user")

@@ -10,5 +10,10 @@
       "*": false,
       "main": true
     }
+  },
+  "functions": {
+    "roofing/wsgi.py": {
+      "includeFiles": "{templates,blog/templates,store/templates}/**"
+    }
   }
 }
