@@ -106,3 +106,23 @@ class McpTests(TestCase):
         self.assertEqual(McpWriteAudit.objects.count(),7)
         McpGrant.objects.update(revoked=True)
         self.assertEqual(self.rpc("tools/list",token=access).status_code,401)
+
+
+    @override_settings(ALLOWED_HOSTS=["limona.ge"],CSRF_TRUSTED_ORIGINS=["https://limona.ge"])
+    def test_browser_consent_csrf(self):
+        cid=self.register()["client_id"]
+        fields={"client_id":cid,"redirect_uri":self.uri,"response_type":"code","state":"state","scope":"mcp:read","code_challenge":self.challenge,"code_challenge_method":"S256","resource":self.resource}
+        browser=Client(enforce_csrf_checks=True)
+        browser.force_login(self.owner)
+        headers={"secure":True,"HTTP_HOST":"limona.ge"}
+        consent=browser.get("/mcp/authorize",fields,**headers)
+        self.assertEqual(consent.status_code,200)
+        self.assertEqual(consent["Referrer-Policy"],"same-origin")
+        self.assertContains(consent,'action="/mcp/authorize"')
+        payload={**fields,"decision":"allow","write_access":"on","csrfmiddlewaretoken":browser.cookies["csrftoken"].value}
+        self.assertEqual(browser.post("/mcp/authorize",payload,HTTP_ORIGIN="null",**headers).status_code,403)
+        self.assertEqual(browser.post("/mcp/authorize",payload,HTTP_ORIGIN="https://evil.example",**headers).status_code,403)
+        self.assertFalse(McpGrant.objects.exists())
+        accepted=browser.post("/mcp/authorize",payload,HTTP_ORIGIN="https://limona.ge",**headers)
+        self.assertEqual(accepted.status_code,302)
+        self.assertIn("mcp:write",McpGrant.objects.get().scopes)
