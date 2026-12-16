@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_safe
 from django.utils.translation import override
 from store.models import CatalogueCategory, CatalogueProduct
+from store.configurator import configuration
 from django.db.models import Case, When, Value, BooleanField
 
 COPY = {
@@ -152,7 +153,7 @@ for lang, visit_copy in VISIT_COPY.items():
 
 MARKET_COPY = {
   "ka": {
-    "title": "სახურავის აქსესუარები და თუნუქის დეტალები თბილისში | LIMONA",
+    "title": "სახურავის აქსესუარები და თუნუქის დეტალები თბილისში | ლიმონა (LIMONA)",
     "intro": "სახურავის აქსესუარები და თუნუქის დეტალები ინდივიდუალური ზომებით, პირდაპირ მწარმოებლისგან თბილისში. დაგვიკავშირდით ფორმის, მასალის, ფერის, ფასისა და დამზადების ვადის შესათანხმებლად.",
     "why": "რატომ LIMONA?",
     "benefits": [
@@ -192,7 +193,7 @@ MARKET_COPY = {
     "catalog_description": "სახურავისა და თუნუქის დეტალების კატალოგი. შეარჩიეთ პროდუქტი და შეათანხმეთ ზომები, ფასი და დამზადების პირობები თბილისში."
   },
   "ru": {
-    "title": "Кровельные аксессуары и детали из листового металла в Тбилиси | LIMONA",
+    "title": "Кровельные аксессуары и детали из листового металла в Тбилиси | Лимона (LIMONA)",
     "intro": "Кровельные аксессуары и детали из листового металла по индивидуальным размерам напрямую от производителя в Тбилиси. Согласуйте форму, материал, цвет, цену и сроки изготовления.",
     "why": "Почему LIMONA?",
     "benefits": [
@@ -394,7 +395,7 @@ def product(request, slug, lang="ka"):
     p = get_object_or_404(products(), slug=slug)
     item = card(p, lang)
     return page(request, lang, "public/product.html", "products/" + p.slug + "/",
-                title=item["name"] + " | LIMONA", description=item["description"][:160], item=item)
+                title=item["name"] + " | LIMONA", description=item["description"][:160], item=item, profile=p.profile, profile_dimensions=configuration(p, lang))
 
 
 @require_safe
