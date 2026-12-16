@@ -138,6 +138,8 @@ from .configurator import SHAPES, validate_limits
 from django.conf import settings
 
 class CatalogueProduct(models.Model):
+    price_per_meter = models.DecimalField("ფასი მეტრზე (₾)", max_digits=10, decimal_places=2, blank=True, null=True, validators=[MinValueValidator(0)])
+    price_per_piece = models.DecimalField("ფასი ცალზე (₾)", max_digits=10, decimal_places=2, blank=True, null=True, validators=[MinValueValidator(0)])
     photo_data = models.BinaryField(blank=True, default=bytes, editable=False)
     profile = models.CharField("დეტალის ფორმა", max_length=12, blank=True, choices=SHAPES, default="")
     dimension_limits = models.JSONField("ზომების დიაპაზონი (მმ)", default=dict, blank=True)
@@ -271,3 +273,14 @@ class DailyPublicEvent(models.Model):
         verbose_name = "ვიზიტის სტატისტიკა"
         verbose_name_plural = "ვიზიტების სტატისტიკა"
         constraints = [models.UniqueConstraint(fields=("day", "event", "page", "language"), name="limona_daily_public_event_unique")]
+
+
+class WorkshopVisit(models.Model):
+    source = models.CharField("საიდან გაიგო ჩვენზე",max_length=16,choices=[("google","Google"),("facebook","Facebook"),("referral","რეკომენდაცია"),("passing","გზად გამოიარა"),("returning","განმეორებითი კლიენტი"),("other","სხვა"),("unknown","უცნობია")],default="unknown")
+    ordered = models.BooleanField("შეუკვეთა",default=False)
+    created_at = models.DateTimeField("ვიზიტის თარიღი",auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at","-id"]
+        verbose_name = "ადგილზე ვიზიტი"
+        verbose_name_plural = "ადგილზე ვიზიტები"
