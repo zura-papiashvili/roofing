@@ -22,6 +22,11 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 from store.models import McpGrant
 
 SCOPE = "mcp:read"
+WRITE_SCOPE = "mcp:write"
+SCOPES = (SCOPE, WRITE_SCOPE)
+
+def valid_scope(value):
+    return isinstance(value,str) and set(value.split()) <= set(SCOPES)
 CALLBACK = re.compile(r"https://chatgpt\.com/(?:connector_platform_oauth_redirect|connector/oauth/[A-Za-z0-9_-]{1,200})\Z")
 PKCE = re.compile(r"[A-Za-z0-9_-]{43}\Z")
 VERIFIER = re.compile(r"[A-Za-z0-9._~-]{43,128}\Z")
@@ -67,7 +72,7 @@ def read_client(client_id):
 @require_GET
 def protected_resource(request):
     return reply({"resource":resource(),"authorization_servers":[origin()],
-                  "scopes_supported":[SCOPE],"bearer_methods_supported":["header"],"resource_name":"LIMONA"})
+                  "scopes_supported":list(SCOPES),"bearer_methods_supported":["header"],"resource_name":"LIMONA"})
 
 @require_GET
 def metadata(request):
@@ -75,7 +80,7 @@ def metadata(request):
         "token_endpoint":origin()+"/mcp/token","registration_endpoint":origin()+"/mcp/register",
         "response_types_supported":["code"],"grant_types_supported":["authorization_code","refresh_token"],
         "token_endpoint_auth_methods_supported":["none","client_secret_post","client_secret_basic"],
-        "code_challenge_methods_supported":["S256"],"scopes_supported":[SCOPE],
+        "code_challenge_methods_supported":["S256"],"scopes_supported":list(SCOPES),
         "authorization_response_iss_parameter_supported":True})
 
 @csrf_exempt
@@ -93,13 +98,13 @@ def register(request):
             return error("invalid_redirect_uri")
         if method not in ("none","client_secret_post","client_secret_basic"):
             return error("invalid_client_metadata")
-        if data.get("scope",SCOPE) not in ("",SCOPE):
+        if not valid_scope(data.get("scope",SCOPE)):
             return error("invalid_scope")
     except (ValueError,TypeError,KeyError,AttributeError):
         return error("invalid_client_metadata")
     client_id=signing.dumps({"redirect":redirects[0],"method":method,"nonce":secrets.token_urlsafe(18)},salt=CLIENT_SALT)
     result={"client_id":client_id,"redirect_uris":redirects,"token_endpoint_auth_method":method,
-        "grant_types":["authorization_code","refresh_token"],"response_types":["code"],"scope":SCOPE}
+        "grant_types":["authorization_code","refresh_token"],"response_types":["code"],"scope":" ".join(SCOPES)}
     if method!="none":
         result.update(client_secret=client_secret(client_id),client_secret_expires_at=0)
     return reply(result,201)
@@ -121,7 +126,7 @@ def authorize(request):
     client=read_client(fields["client_id"])
     if not client or fields["redirect_uri"]!=client["redirect"]:
         return error("invalid_client")
-    if (fields["response_type"]!="code" or fields["scope"] not in ("",SCOPE) or not 1<=len(fields["state"])<=2000
+    if (fields["response_type"]!="code" or not valid_scope(fields["scope"]) or not 1<=len(fields["state"])<=2000
         or fields["code_challenge_method"]!="S256" or not PKCE.fullmatch(fields["code_challenge"])
         or fields["resource"] not in ("",resource())):
         return error("invalid_request")
@@ -139,7 +144,10 @@ def authorize(request):
     if data.get("decision")!="allow":
         return callback(fields,error="access_denied")
     code=secrets.token_urlsafe(32)
-    McpGrant.objects.create(user=request.user,client_digest=digest(fields["client_id"]),
+    granted = " ".join(SCOPES) if data.get("write_access")=="on" else SCOPE
+    if WRITE_SCOPE in fields["scope"].split() and WRITE_SCOPE not in granted:
+        return callback(fields,error="access_denied")
+    McpGrant.objects.create(user=request.user,scopes=granted,client_digest=digest(fields["client_id"]),
         redirect_uri=fields["redirect_uri"],challenge=fields["code_challenge"],
         code_digest=digest(code),code_expires=timezone.now()+timedelta(minutes=5))
     return callback(fields,code=code)
@@ -180,7 +188,7 @@ def token(request):
     client_id=credentials(request)
     if not client_id:
         return error("invalid_client",401)
-    if request.POST.get("resource","") not in ("",resource()) or request.POST.get("scope","") not in ("",SCOPE):
+    if request.POST.get("resource","") not in ("",resource()) or not valid_scope(request.POST.get("scope","")):
         return error("invalid_target")
     now=timezone.now()
     with transaction.atomic():
@@ -208,6 +216,11 @@ def token(request):
                 return error("invalid_grant")
         else:
             return error("unsupported_grant_type")
+        requested=set(request.POST.get("scope","").split())
+        if requested and not requested <= set(grant.scopes.split()):
+            return error("invalid_scope")
+        if requested and WRITE_SCOPE not in requested:
+            grant.scopes=SCOPE
         access=secrets.token_urlsafe(32)
         refresh=secrets.token_urlsafe(32)
         grant.access_digest=digest(access)
@@ -215,8 +228,8 @@ def token(request):
         grant.refresh_digest=digest(refresh)
         if kind=="authorization_code":
             grant.refresh_expires=now+timedelta(days=30)
-        grant.save(update_fields=["code_used","access_digest","access_expires","refresh_digest","refresh_expires"])
-    return reply({"access_token":access,"token_type":"Bearer","expires_in":3600,"refresh_token":refresh,"scope":SCOPE})
+        grant.save(update_fields=["code_used","access_digest","access_expires","refresh_digest","refresh_expires","scopes"])
+    return reply({"access_token":access,"token_type":"Bearer","expires_in":3600,"refresh_token":refresh,"scope":grant.scopes})
 
 def authenticated(request):
     if not enabled():
@@ -225,4 +238,4 @@ def authenticated(request):
     if not re.fullmatch(r"Bearer [A-Za-z0-9_-]{43}",value,re.IGNORECASE):
         return False
     return McpGrant.objects.filter(access_digest=digest(value.split(" ",1)[1]),revoked=False,
-        code_used=True,access_expires__gt=timezone.now(),user__is_active=True,user__is_staff=True,user__is_superuser=True).exists()
+        code_used=True,access_expires__gt=timezone.now(),user__is_active=True,user__is_staff=True,user__is_superuser=True).first()
