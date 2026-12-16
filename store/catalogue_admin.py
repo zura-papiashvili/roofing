@@ -2,7 +2,7 @@ from django.contrib import admin
 from django import forms
 from django.contrib.auth.admin import UserAdmin, GroupAdmin
 from django.contrib.auth.models import User, Group
-from .models import CatalogueCategory, CatalogueProduct, QuoteRequest, Customer, WorkshopVisit
+from .models import CatalogueCategory, CatalogueProduct, QuoteRequest, Customer, WorkshopVisit, WorkshopOrder
 
 
 class LimonaAdmin(admin.AdminSite):
@@ -32,6 +32,11 @@ class LimonaAdmin(admin.AdminSite):
                 ],
                 "statuses":[{"label":label,"count":counts.get(key,0),"percent":round(100*counts.get(key,0)/total) if total else 0} for key,label in QuoteRequest.Status.choices],
             }
+        if request.user.has_perm("store.view_workshoporder") or request.user.has_perm("store.change_workshoporder"):
+            orders = WorkshopOrder.objects.exclude(status=WorkshopOrder.Status.CANCELLED)
+            context["orders"] = {"open":orders.exclude(status=WorkshopOrder.Status.DELIVERED).count(),
+                "ready":orders.filter(status=WorkshopOrder.Status.READY).count(),
+                "overdue":orders.filter(due_date__lt=today).exclude(status=WorkshopOrder.Status.DELIVERED).count()}
         if request.user.has_perm("store.view_workshopvisit") or request.user.has_perm("store.change_workshopvisit"):
             visits = WorkshopVisit.objects.filter(created_at__date__gte=today-timedelta(days=29),created_at__date__lte=today)
             context["visits"] = {"total":visits.count(),"ordered":visits.filter(ordered=True).count()}
@@ -145,7 +150,21 @@ class ProductAdmin(admin.ModelAdmin):
 
 @admin.register(QuoteRequest, site=catalogue_admin)
 class QuoteAdmin(admin.ModelAdmin):
-    actions = ("retry_telegram",)
+    actions = ("retry_telegram", "create_workshop_orders")
+
+    def has_order_permission(self, request):
+        return self.has_change_permission(request) and request.user.has_perm("store.add_workshoporder")
+
+    @admin.action(description="მიღებული მოთხოვნებიდან შეკვეთების შექმნა", permissions=["order"])
+    def create_workshop_orders(self, request, queryset):
+        from django.db import transaction
+        created = 0
+        with transaction.atomic():
+            for quote in queryset.filter(status=QuoteRequest.Status.ACCEPTED).select_for_update():
+                specification = "\n".join(filter(None, [quote.product_name, quote.dimensions, f"რაოდენობა: {quote.quantity}", quote.material, quote.thickness, quote.color, quote.details]))
+                _, added = WorkshopOrder.objects.get_or_create(quote=quote, defaults={"customer_name": quote.customer_name, "phone": quote.phone, "specification": specification, "total": quote.quoted_price})
+                created += int(added)
+        self.message_user(request, f"შეიქმნა {created} შეკვეთა. უკვე არსებული და მიუღებელი მოთხოვნები გამოტოვებულია.")
 
     @admin.action(description="Telegram შეტყობინების ხელახლა გაგზავნა", permissions=["change"])
     def retry_telegram(self, request, queryset):
@@ -310,5 +329,26 @@ class McpWriteAuditAdmin(admin.ModelAdmin):
         return False
     def has_add_permission(self, request):
         return False
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(WorkshopOrder, site=catalogue_admin)
+class WorkshopOrderAdmin(admin.ModelAdmin):
+    list_display = ("id","customer_name","status","due_date","total","paid","balance_display","margin_display","created_at")
+    list_filter = ("status","due_date","created_at")
+    search_fields = ("customer_name","phone","specification")
+    readonly_fields = ("quote","balance_display","margin_display","created_at","updated_at")
+    fields = ("customer_name","phone","specification","status","due_date","total","paid","cost","balance_display","margin_display","note","quote","created_at","updated_at")
+    date_hierarchy = "created_at"
+
+    @admin.display(description="დარჩენილი გადასახდელი (₾)")
+    def balance_display(self, obj):
+        return obj.balance if obj else None
+
+    @admin.display(description="საერთო სხვაობა (₾)")
+    def margin_display(self, obj):
+        return obj.gross_margin if obj else None
+
     def has_delete_permission(self, request, obj=None):
         return False
