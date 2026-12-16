@@ -4,8 +4,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from django.core.exceptions import ValidationError
 
 def prepare_photo(upload):
-    if upload.size > 8 * 1024 * 1024:
-        raise ValidationError("ფოტოს ზომა არ უნდა აღემატებოდეს 8 MB-ს.")
+    if upload.size > 4 * 1024 * 1024:
+        raise ValidationError("ფოტოს ზომა არ უნდა აღემატებოდეს 4 MB-ს.")
     try:
         with Image.open(upload) as image:
             if image.format not in ("JPEG", "PNG", "WEBP") or image.width * image.height > 25000000:
