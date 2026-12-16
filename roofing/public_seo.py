@@ -180,6 +180,8 @@ def page(request, lang, template, suffix="", title=None, description=None, **ext
                "quote_url": catalogue_path(lang, "quote/"), "quote_label": {"ka": "ფასის მოთხოვნა", "ru": "Запрос стоимости", "en": "Request a quote"}[lang],
                "contact_url": HOME_PATHS[lang] + "#contact", "facebook_url": FACEBOOK_URL, "phone": PHONE,
                "indexable": settings.PUBLIC_INDEXING_ENABLED and not request.GET,
+               "analytics_enabled": settings.PUBLIC_ANALYTICS_ENABLED and not settings.LIMONA_DEV_MODE,
+               "analytics_page": "home" if not suffix else "catalogue" if suffix == "products/" else "product" if suffix.startswith("products/") else "quote",
                **extra}
     with override(lang):
         response = render(request, template, context)
@@ -214,6 +216,7 @@ def catalogue(request, lang="ka"):
     return page(request, lang, "public/catalogue.html", "products/",
                 title=COPY[lang]["nav_products"] + " | LIMONA", cards=[card(p, lang) for p in pagination],
                 categories=categories, selected=category, query=q, pagination=pagination,
+                indexable=settings.PUBLIC_INDEXING_ENABLED and not request.GET and bool(pagination.paginator.count),
                 querystring=params.urlencode())
 
 
@@ -229,7 +232,7 @@ def product(request, slug, lang="ka"):
 def robots_txt(request):
     body = "User-agent: *\nDisallow: /\n"
     if settings.PUBLIC_INDEXING_ENABLED:
-        body = "User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: " + public_url("/sitemap.xml") + "\n"
+        body = "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /survey/\nDisallow: /analytics/\nSitemap: " + public_url("/sitemap.xml") + "\n"
     return HttpResponse(body, content_type="text/plain")
 
 
@@ -237,7 +240,7 @@ def robots_txt(request):
 def sitemap_xml(request):
     root = Element("urlset", {"xmlns": "http://www.sitemaps.org/schemas/sitemap/0.9"})
     if settings.PUBLIC_INDEXING_ENABLED:
-        suffixes = ["", "products/"]
+        suffixes = [""] + (["products/"] if products().exists() else [])
         suffixes += ["products/" + slug + "/" for slug in products().values_list("slug", flat=True)]
         for suffix in suffixes:
             for lang in HOME_PATHS:
