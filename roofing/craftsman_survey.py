@@ -53,13 +53,19 @@ EXTRA = {
     "notes": "სხვა ინფორმაცია",
 }
 
+class PriceField(forms.DecimalField):
+    def to_python(self, value):
+        if isinstance(value, str) and "," in value and "." not in value:
+            value = value.replace(",", ".")
+        return super().to_python(value)
+
 class SurveyForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for key, name in ITEMS.items():
             self.fields[key] = forms.BooleanField(required=False, label="ვამზადებ — " + name)
             for unit, label in (("meter", "1 მეტრის ფასი (₾)"), ("piece", "1 ცალის ფასი (₾)")):
-                self.fields[key + "_" + unit] = forms.DecimalField(
+                self.fields[key + "_" + unit] = PriceField(
                     required=False, min_value=0, max_digits=10, decimal_places=2, label=label,
                     widget=forms.TextInput(attrs={"inputmode":"decimal","placeholder":"მაგ. 12.50","autocomplete":"off"}),
                     error_messages={"invalid":"ჩაწერეთ ფასი რიცხვით, მაგალითად 12.50.", "min_value":"ფასი არ უნდა იყოს უარყოფითი.", "max_digits":"ფასი ძალიან დიდია.", "max_decimal_places":"ჩაწერეთ მაქსიმუმ ორი ციფრი მძიმის შემდეგ."},
