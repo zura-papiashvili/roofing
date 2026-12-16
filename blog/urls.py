@@ -9,10 +9,9 @@ sitemaps = {
 }
 
 urlpatterns = [
-    path("", views.home, name="home"),
+    path("legacy/", views.home, name="legacy_home"),
     path("about/", views.about, name="about"),
     path("contact/", views.contact, name="contact"),
     path("posts/", views.posts, name="posts"),
-    path("sitemap.xml", sitemap, {"sitemaps": sitemaps}),
     path("restricted/", views.restricted_page_view, name="restricted"),
 ]

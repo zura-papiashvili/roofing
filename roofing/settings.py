@@ -53,6 +53,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "roofing.public_seo.PublicIndexingMiddleware",
+    "roofing.legacy_guard.LegacyRouteGuard",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -119,14 +121,14 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.1/topics/i18n/
 
-LANGUAGE_CODE = "en-us"
+LANGUAGE_CODE = "ka"
 
 LANGUAGES = [
-    ("en", "English"),
-    ("es", "Spanish"),
+    ("ka", "ქართული"),
+    ("ru", "Русский"),
 ]
 
-TIME_ZONE = "UTC"
+TIME_ZONE = "Asia/Tbilisi"
 
 USE_I18N = True
 
@@ -219,3 +221,12 @@ SESSION_COOKIE_AGE = 36000004
 
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY")
 STRIPE_PUBLISHABLE_KEY = env("STRIPE_PUBLISHABLE_KEY")
+
+
+# Independent Roofing public SEO. Keep indexing disabled until content and domain are approved.
+PUBLIC_ORIGIN = env("PUBLIC_ORIGIN", default="https://roofing-vip.vercel.app").rstrip("/")
+PUBLIC_INDEXING_ENABLED = env.bool("PUBLIC_INDEXING_ENABLED", default=False) and (
+    not os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV") == "production"
+)
+# Legacy flows are not approved for public use yet. Enable only in isolated development.
+LEGACY_ROUTES_ENABLED = env.bool("LEGACY_ROUTES_ENABLED", default=False) and not os.environ.get("VERCEL")
