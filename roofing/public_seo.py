@@ -370,6 +370,25 @@ for lang, category_copy in CATEGORY_COPY.items():
     COPY[lang].update(category_copy)
 
 
+CATEGORY_DESCRIPTIONS = {
+    "roof-details": {
+        "ka": "სახურავის კეხის, კანტების, შიდა კუთხეებისა და სხვა თუნუქის დეტალების კატალოგი. კონკრეტული ნაწარმის ფორმა და ზომები სახურავის კონსტრუქციის მიხედვით შეათანხმეთ საწარმოსთან.",
+        "ru": "Каталог кровельных коньков, планок, ендов и других деталей из листового металла. Форму и размеры конкретного изделия согласуйте с учётом конструкции кровли.",
+        "en": "Explore roof ridge flashings, edge trims, valley flashings and other sheet metal components. Confirm the shape and dimensions of each available product for your roof.",
+    },
+    "rainwater": {
+        "ka": "წყალსაწრეტი სისტემების დეტალები — საწვიმარი ღარები, ჩამოსაშვები მილები და მათი შემაერთებელი ნაწარმი. შეამოწმეთ კატალოგში არსებული პროდუქცია და დააზუსტეთ საჭირო ზომები.",
+        "ru": "Элементы водосточной системы: жёлоба, трубы и соединительные детали. Проверьте доступные изделия в каталоге и уточните нужные размеры.",
+        "en": "Rainwater drainage components, including gutters, downpipes and fittings. Check the available catalogue products and confirm the dimensions you need.",
+    },
+    "other-metal": {
+        "ka": "სხვადასხვა დანიშნულების თუნუქის დეტალები, მათ შორის რაფებისა და დამფარავი ელემენტების ტიპები. კონკრეტული ნაწარმისა და ინდივიდუალური ფორმის დამზადების შესაძლებლობა დააზუსტეთ საწარმოსთან.",
+        "ru": "Детали из листового металла различного назначения, включая типы отливов и защитных элементов. Уточните наличие изделий и возможность изготовления по индивидуальному эскизу.",
+        "en": "Sheet metal components for different applications, including types of sills and protective covers. Confirm available products and custom fabrication feasibility with the workshop.",
+    },
+}
+
+
 def public_categories(lang):
     if settings.LIMONA_DEV_MODE:
         return []
@@ -413,7 +432,7 @@ def category_page(request, slug, lang="ka"):
         raise Http404
     category = get_object_or_404(CatalogueCategory.objects.filter(active=True, catalogueproduct__published=True).distinct(), slug=slug)
     name = getattr(category, "name_" + lang)
-    description = getattr(category, "description_" + lang).strip() or COPY[lang]["category_intro"]
+    description = getattr(category, "description_" + lang).strip() or CATEGORY_DESCRIPTIONS.get(slug, {}).get(lang) or COPY[lang]["category_intro"]
     pagination = Paginator(products().filter(category=category), 18).get_page(request.GET.get("page"))
     return page(request, lang, "public/category.html", "categories/" + slug + "/",
                 title=name + " | LIMONA", description=(name + ". " + description)[:160],
