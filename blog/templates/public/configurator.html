@@ -3,8 +3,20 @@
 <svg viewBox="0 0 320 160" style="width:100%;max-height:200px" role="img" aria-label="{% if language == 'ka' %}სქემატური ნახაზი{% elif language == 'ru' %}Схема{% else %}Schematic{% endif %}">
 <g fill="none" stroke="#354e60" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
 {% if profile == 'flat' %}<path d="M55 85H265"/>{% elif profile == 'l' %}<path d="M80 28V120H245"/>{% elif profile == 'u' %}<path d="M60 28V120H260V28"/>{% elif profile == 'z' %}<path d="M50 40H150V120H270"/>{% elif profile == 'ridge' %}<path d="M40 120L160 42 280 120"/>{% endif %}
-</g><g fill="#52626b" font-size="15" font-weight="bold" text-anchor="middle">
+</g><g class="profile-labels" fill="#52626b" font-size="15" font-weight="bold" text-anchor="middle">
 {% if profile == 'flat' %}<text x="160" y="65">A</text>{% elif profile == 'l' %}<text x="60" y="75">A</text><text x="165" y="145">B</text>{% elif profile == 'u' %}<text x="38" y="75">A</text><text x="160" y="145">B</text><text x="282" y="75">C</text>{% elif profile == 'z' %}<text x="100" y="25">A</text><text x="175" y="85">B</text><text x="210" y="145">C</text>{% elif profile == 'ridge' %}<text x="88" y="66">A</text><text x="232" y="66">B</text>{% endif %}
 </g></svg>
 <p class="muted">{% if language == 'ka' %}ნახაზი სქემატურია, არ არის მასშტაბში. ზომები და დამზადების შესაძლებლობა დასაზუსტებელია.{% elif language == 'ru' %}Схема не в масштабе. Размеры и возможность изготовления уточняются.{% else %}Illustration not to scale. Dimensions and manufacturing feasibility must be confirmed.{% endif %}</p>
-<div class="quote-grid">{% for field in form %}{% if field.name in configuration_fields %}<div class="quote-field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}</div></section>{% endif %}
+<div class="quote-grid">{% for field in form %}{% if field.name in configuration_fields %}<div class="quote-field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}</div>
+<script>
+(function(){
+ const section=document.currentScript.closest(".profile-config");
+ const labels=section.querySelectorAll(".profile-labels text");
+ function update(input){
+   const label=Array.from(labels).find(el=>el.dataset.key===input.dataset.dimension);
+   if(label)label.textContent=input.value ? input.dataset.dimension.toUpperCase()+" = "+input.value : input.dataset.dimension.toUpperCase();
+ }
+ labels.forEach(el=>el.dataset.key=el.textContent.toLowerCase());
+ section.querySelectorAll("input[data-dimension]").forEach(input=>{update(input);input.addEventListener("input",()=>update(input));});
+})();
+</script></section>{% endif %}
