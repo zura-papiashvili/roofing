@@ -75,5 +75,5 @@ def setup(request):
                 success = True
     response = render(request, "public/admin_setup.html", {"form":form,"error":error,"success":success})
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
-    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Referrer-Policy"] = "same-origin"
     return response
