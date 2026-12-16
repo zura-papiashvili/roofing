@@ -40,3 +40,23 @@ class CraftsmanSurveyTests(TestCase):
         self.invite.active=False
         self.invite.save()
         self.assertEqual(self.client.get(self.url).status_code,404)
+
+    def test_admin_import_is_explicit_private_and_idempotent(self):
+        self.client.post(self.url, {"ridge":"on", "ridge_meter":"12.50", "gutter":"on"})
+        self.assertFalse(CatalogueProduct.objects.exists())
+        self.client.force_login(get_user_model().objects.create_superuser("importadmin",password="test-pass"))
+        url = "/admin/store/craftsmansurvey/"
+        data = {"action":"create_catalogue_drafts", "_selected_action":str(self.invite.pk)}
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(CatalogueProduct.objects.count(), 2)
+        ridge = CatalogueProduct.objects.get(slug="ridge")
+        self.assertEqual(ridge.name_en, "Roof ridge flashing")
+        self.assertFalse(ridge.published)
+        self.assertIsNone(ridge.price)
+        ridge.name_en = "Reviewed title"
+        ridge.save()
+        self.client.post(url, data)
+        self.assertEqual(CatalogueProduct.objects.count(), 2)
+        ridge.refresh_from_db()
+        self.assertEqual(ridge.name_en, "Reviewed title")
+        self.assertEqual(self.client.get("/products/ridge/").status_code, 404)
