@@ -160,7 +160,7 @@ class QuoteAdmin(admin.ModelAdmin):
         from django.db import transaction
         created = 0
         with transaction.atomic():
-            for quote in queryset.filter(status=QuoteRequest.Status.ACCEPTED).select_for_update():
+            for quote in queryset.filter(status=QuoteRequest.Status.ACCEPTED).select_related(None).select_for_update():
                 specification = "\n".join(filter(None, [quote.product_name, quote.dimensions, f"რაოდენობა: {quote.quantity}", quote.material, quote.thickness, quote.color, quote.details]))
                 _, added = WorkshopOrder.objects.get_or_create(quote=quote, defaults={"customer_name": quote.customer_name, "phone": quote.phone, "specification": specification, "total": quote.quoted_price})
                 created += int(added)
