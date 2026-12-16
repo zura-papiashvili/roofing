@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 from django.views.decorators.cache import never_cache
 from store.models import DailyPublicEvent
 
-EVENTS = {"view", "call", "facebook", "catalogue_click", "quote_click", "product_click", "search", "quote_sent"}
+EVENTS = {"view", "call", "facebook", "catalogue_click", "quote_click", "product_click", "search", "quote_sent", "maps_click"}
 PAGES = {"home", "catalogue", "product", "quote"}
 LANGUAGES = {"ka", "ru", "en"}
 

@@ -9,6 +9,8 @@
 </div><h2>მოთხოვნების სტატუსები</h2>{% for status in crm.statuses %}<div>{{ status.label }} — {{ status.count }}</div><div class="limona-bar"><span style="width:{{ status.percent }}%"></span></div>{% endfor %}
 <a class="limona-link" href="{% url 'limona_admin:store_quoterequest_changelist' %}">ყველა მოთხოვნა →</a>
 {% endif %}
+{% if visits %}<h2>ადგილზე ვიზიტები — ბოლო 30 დღე</h2><div class="limona-grid"><div class="limona-kpi">მოსული კლიენტები<strong>{{ visits.total }}</strong></div><div class="limona-kpi">შეკვეთა გააფორმა<strong>{{ visits.ordered }}</strong></div></div>{% endif %}
+{% if perms.store.add_workshopvisit %}<a class="button limona-link" href="{% url 'limona_admin:store_workshopvisit_add' %}">+ ადგილზე მოსული კლიენტი</a>{% endif %}
 {% if analytics %}<h2>ბოლო 30 დღის მოქმედებები</h2><div class="limona-grid">{% for item in analytics %}<div class="limona-kpi">{{ item.label }}<strong>{{ item.value }}</strong></div>{% endfor %}</div><a class="limona-link" href="{% url 'limona_admin:store_dailypublicevent_changelist' %}">სრული სტატისტიკა →</a>{% endif %}
 </div>{{ block.super }}
 {% endblock %}
