@@ -18,6 +18,7 @@
     const href=link.getAttribute("href");
     if(href.startsWith("tel:"))track("call");
     else if(href==="{{ facebook_url|escapejs }}")track("facebook");
+    else if(href==="{{ maps_url|escapejs }}")track("maps_click");
     else if(href.startsWith("{{ quote_url|escapejs }}"))track("quote_click");
     else if(href==="{{ products_url|escapejs }}")track("catalogue_click");
     else if(href.startsWith("{{ products_url|escapejs }}"))track("product_click");
