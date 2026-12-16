@@ -26,7 +26,7 @@ def configuration():
 
 class SetupForm(forms.Form):
     token = forms.CharField(max_length=128, widget=forms.HiddenInput)
-    password = forms.CharField(label="ახალი პაროლი", min_length=12, max_length=128, strip=False, widget=forms.PasswordInput(attrs={"autocomplete":"new-password"}))
+    password = forms.CharField(label="ახალი პაროლი", min_length=8, max_length=128, strip=False, widget=forms.PasswordInput(attrs={"autocomplete":"new-password"}))
     confirm = forms.CharField(label="გაიმეორეთ პაროლი", max_length=128, strip=False, widget=forms.PasswordInput(attrs={"autocomplete":"new-password"}))
 
     def clean(self):
