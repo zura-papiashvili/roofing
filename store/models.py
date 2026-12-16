@@ -134,7 +134,12 @@ class CatalogueCategory(models.Model):
         return self.name_ka
 
 
+from .configurator import SHAPES, validate_limits
+from django.conf import settings
+
 class CatalogueProduct(models.Model):
+    profile = models.CharField("დეტალის ფორმა", max_length=12, blank=True, choices=SHAPES, default="")
+    dimension_limits = models.JSONField("ზომების დიაპაზონი (მმ)", default=dict, blank=True)
     category = models.ForeignKey(CatalogueCategory, on_delete=models.PROTECT, verbose_name="კატეგორია")
     slug = models.SlugField("მისამართი (ლათინურად)", unique=True)
     name_ka = models.CharField("სახელი (KA)", max_length=160)
@@ -165,13 +170,33 @@ class CatalogueProduct(models.Model):
 
     def clean(self):
         super().clean()
+        validate_limits(self.profile, self.dimension_limits)
         if self.image_url and not self.image_url.startswith("https://"):
             raise ValidationError({"image_url": "გამოიყენეთ HTTPS ბმული."})
         if self.published and any(not getattr(self, field).strip() for field in
                                   ("name_ka", "name_ru", "name_en", "description_ka", "description_ru", "description_en")):
             raise ValidationError("გამოსაქვეყნებლად შეავსეთ სამივე ენა.")
 
+class Customer(models.Model):
+    phone_key = models.CharField("ტელეფონის იდენტიფიკატორი", max_length=16, unique=True)
+    name = models.CharField("სახელი", max_length=100)
+    phone = models.CharField("ტელეფონი", max_length=32)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name","id"]
+        verbose_name = "კლიენტი"
+        verbose_name_plural = "კლიენტები"
+
+    def __str__(self):
+        return self.name
+
 class QuoteRequest(models.Model):
+    customer = models.ForeignKey(Customer, null=True, blank=True, on_delete=models.SET_NULL, related_name="requests", verbose_name="კლიენტი")
+    configuration = models.JSONField("კონფიგურაცია", default=dict, blank=True)
+    follow_up = models.DateField("შემდეგი დაკავშირება", null=True, blank=True)
+    assigned_to = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, limit_choices_to={"is_staff": True}, verbose_name="პასუხისმგებელი")
+
     class Status(models.TextChoices):
         NEW = "new", "ახალი"
         CONTACTED = "contacted", "დაკავშირებული"

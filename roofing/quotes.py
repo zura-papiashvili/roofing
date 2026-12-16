@@ -3,13 +3,14 @@ import re
 import time
 from django import forms
 from django.conf import settings
-from django.db import DatabaseError
+from django.db import DatabaseError, transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.cache import never_cache
 from .public_seo import page, products, catalogue_path
-from store.models import QuoteRequest
+from store.models import QuoteRequest, Customer
+from store.configurator import configuration
 
 COPY = {
   "ka": {
@@ -89,12 +90,22 @@ class QuoteForm(forms.Form):
     consent = forms.BooleanField()
     website = forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs={"tabindex": "-1", "autocomplete": "off"}))
 
-    def __init__(self, *args, lang="ka", **kwargs):
+    def __init__(self, *args, lang="ka", product=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.copy = COPY[lang]
         for field, label in (("customer_name","name"),("phone","phone"),("dimensions","dimensions"),("quantity","quantity"),("material","material"),("thickness","thickness"),("color","color"),("details","details"),("consent","consent")):
             self.fields[field].label = self.copy[label]
             self.fields[field].error_messages["required"] = self.copy["required"]
+
+        self.configuration_fields = []
+        self.profile = product.profile if product else ""
+        for dimension in configuration(product, lang):
+            key = "dim_" + dimension["key"]
+            self.configuration_fields.append(key)
+            self.fields[key] = forms.IntegerField(label=dimension["label"] + " (mm)", min_value=dimension["min"], max_value=dimension["max"], widget=forms.NumberInput(attrs={"inputmode":"numeric","data-dimension":dimension["key"]}))
+        if self.configuration_fields:
+            self.fields["dimensions"].widget = forms.HiddenInput()
+            self.fields["dimensions"].disabled = True
 
     def clean_phone(self):
         value = self.cleaned_data["phone"]
@@ -111,7 +122,7 @@ def quote(request, lang="ka", slug=None):
     enabled = getattr(settings, "QUOTE_REQUESTS_ENABLED", False) and not settings.LIMONA_DEV_MODE
     product = get_object_or_404(products(), slug=slug) if slug else None
     product_name = getattr(product, "name_" + lang) if product else ""
-    form = QuoteForm(request.POST if request.method == "POST" else None, lang=lang)
+    form = QuoteForm(request.POST if request.method == "POST" else None, lang=lang, product=product)
     message = ""
     saved = request.session.pop("quote_success", False) if request.method == "GET" and enabled else False
     if request.method == "POST":
@@ -121,9 +132,19 @@ def quote(request, lang="ka", slug=None):
         if now - request.session.get("last_quote_at", 0) < 30:
             message = copy["limited"]
         elif form.is_valid() and not form.cleaned_data["website"]:
-            fields = {key: value for key, value in form.cleaned_data.items() if key not in ("website", "consent")}
+            fields = {key: value for key, value in form.cleaned_data.items() if key not in ("website", "consent") and key not in form.configuration_fields}
+            dimensions = {key[4:]: form.cleaned_data[key] for key in form.configuration_fields}
+            config = {"profile": form.profile, "dimensions_mm": dimensions} if dimensions else {}
+            if dimensions:
+                fields["dimensions"] = " / ".join(f"{k.upper()}: {v} mm" for k, v in dimensions.items())
+            number = re.sub(r"\D", "", fields["phone"])
+            phone_key = "+995" + number if len(number) == 9 and number.startswith("5") else ("+" if fields["phone"].startswith("+") else "") + number
+            if number.startswith("995") and len(number) == 12:
+                phone_key = "+" + number
             try:
-                QuoteRequest.objects.create(product=product, product_name=product_name, locale=lang, **fields)
+                with transaction.atomic():
+                    customer, _ = Customer.objects.get_or_create(phone_key=phone_key, defaults={"name": fields["customer_name"], "phone": fields["phone"]})
+                    QuoteRequest.objects.create(product=product, product_name=product_name, locale=lang, customer=customer, configuration=config, **fields)
             except DatabaseError:
                 message = copy["error"]
             else:
@@ -134,4 +155,5 @@ def quote(request, lang="ka", slug=None):
             message = copy["invalid"]
     return page(request, lang, "public/quote.html", suffix, title=copy["request"] + " | LIMONA",
                 description=copy["intro"], quote=copy, form=form, enabled=enabled, saved=saved,
-                message=message, product_name=product_name, indexable=False)
+                message=message, product_name=product_name, indexable=False,
+                profile=form.profile, configuration_fields=form.configuration_fields)
