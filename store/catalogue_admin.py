@@ -274,7 +274,7 @@ from .models import McpGrant
 
 @admin.register(McpGrant, site=catalogue_admin)
 class McpGrantAdmin(admin.ModelAdmin):
-    list_display = ("user", "created_at", "access_expires", "refresh_expires", "revoked")
+    list_display = ("user", "scopes", "created_at", "access_expires", "refresh_expires", "revoked")
     fields = list_display
     readonly_fields = list_display
     actions = ("revoke_grants",)
@@ -293,3 +293,22 @@ class McpGrantAdmin(admin.ModelAdmin):
     def revoke_grants(self, request, queryset):
         count = queryset.update(revoked=True)
         self.message_user(request, f"გაუქმდა {count} წვდომა.")
+
+
+from .models import McpWriteAudit
+
+@admin.register(McpWriteAudit, site=catalogue_admin)
+class McpWriteAuditAdmin(admin.ModelAdmin):
+    list_display = ("created_at","tool","target","grant")
+    readonly_fields = list_display
+    list_filter = ("tool",)
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+    def has_change_permission(self, request, obj=None):
+        return False
+    def has_add_permission(self, request):
+        return False
+    def has_delete_permission(self, request, obj=None):
+        return False
