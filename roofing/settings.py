@@ -33,7 +33,7 @@ environ.Env.read_env(os.path.join(BASE_DIR, ".env"))
 SECRET_KEY = env("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env("DEBUG")
+DEBUG = env("DEBUG") and not os.environ.get("VERCEL")
 
 ALLOWED_HOSTS = [".vercel.app", "localhost", "127.0.0.1"]
 
@@ -158,10 +158,10 @@ STORAGES = {
 
 # Explicit development mode: no database writes until LIMONA credentials are set.
 LIMONA_DEV_MODE = env.bool("LIMONA_DEV_MODE", default=False)
-DATABASE_URL = env("DATABASE_URL", default="")
-if DATABASE_URL:
-    validate_database_url(DATABASE_URL)
-    DATABASES = {"default": env.db_url_config(DATABASE_URL)}
+_database_url = env("DATABASE_URL", default="")
+if _database_url:
+    validate_database_url(_database_url)
+    DATABASES = {"default": env.db_url_config(_database_url)}
     DATABASES["default"]["CONN_MAX_AGE"] = 0
     DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = "require"
 else:
