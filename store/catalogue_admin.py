@@ -75,9 +75,9 @@ class CraftsmanSurveyAdmin(admin.ModelAdmin):
         self.message_user(request, f"შეიქმნა {created} მონახაზი; გამოტოვებულია {skipped}. "
                           "აღწერა, ფასები და ზომები გადაამოწმეთ კითხვარში გამოქვეყნებამდე.")
 
-    list_display = ("label", "active", "created_at", "submitted_at", "survey_link")
-    readonly_fields = ("created_at", "submitted_at", "survey_link", "answer_summary")
-    fields = ("label", "active", "survey_link", "created_at", "submitted_at", "answer_summary")
+    list_display = ("label", "active", "progress", "draft_saved_at", "submitted_at", "survey_link")
+    readonly_fields = ("created_at", "draft_saved_at", "submitted_at", "survey_link", "progress", "answer_summary")
+    fields = ("label", "active", "survey_link", "progress", "created_at", "draft_saved_at", "submitted_at", "answer_summary")
 
     @admin.display(description="ხელოსნის ბმული")
     def survey_link(self, obj):
@@ -86,12 +86,20 @@ class CraftsmanSurveyAdmin(admin.ModelAdmin):
         url = settings.PUBLIC_ORIGIN + reverse("craftsman_survey", kwargs={"token":obj.token})
         return format_html('<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>', url, url)
 
+    @admin.display(description="მდგომარეობა")
+    def progress(self, obj):
+        if obj and obj.submitted_at:
+            return "დასრულებულია"
+        if obj and obj.draft_saved_at:
+            return "შევსების პროცესშია"
+        return "ჯერ არ დაწყებულა"
+
     @admin.display(description="შევსებული პასუხები")
     def answer_summary(self, obj):
-        if not obj or not obj.submitted_at:
+        if not obj or not (obj.submitted_at or obj.draft_saved_at):
             return "ჯერ არ შევსებულა"
-        from roofing.craftsman_survey import EXTRA
-        data = obj.answers
+        from roofing.craftsman_survey import EXTRA, draft_summary
+        data = obj.answers if obj.submitted_at else draft_summary(obj.draft.get("values", {}))
         rows = [(p["name"], (p["meter"]+" ₾" if p["meter"] else "—"), (p["piece"]+" ₾" if p["piece"] else "—"), p["note"]) for p in data.get("products", [])]
         table = format_html_join("", "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>", rows)
         extra = [("მასალა", ", ".join(data.get("materials",[]))), ("მომსახურება", ", ".join(data.get("services",[])))] + [(label, data.get(k,"")) for k,label in EXTRA.items()]

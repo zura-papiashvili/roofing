@@ -2,12 +2,14 @@
 from django import forms
 from django.conf import settings
 from django.db import DatabaseError
-from django.http import Http404
+from django.db.models import F
+import uuid
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 from store.models import CraftsmanSurvey
 
 GROUPS = (
@@ -94,22 +96,79 @@ class SurveyForm(forms.Form):
                 products.append({"key":key,"name":name, **{unit: str(d[key+"_"+unit]) if d[key+"_"+unit] is not None else "" for unit in ("meter","piece")}, "note":d[key+"_note"]})
         return {"products":products, "materials":d["materials"], "services":d["services"], **{key:d[key] for key in EXTRA}}
 
+def draft_values(post):
+    """Keep unfinished text (including partial prices), but only known fields."""
+    data = {}
+    for key, field in SurveyForm().fields.items():
+        if isinstance(field, forms.BooleanField):
+            data[key] = post.get(key) in ("on", "true", "1")
+        elif isinstance(field, forms.MultipleChoiceField):
+            data[key] = [v for v, _ in field.choices if v in post.getlist(key)]
+        else:
+            data[key] = post.get(key, "")[:getattr(field, "max_length", None) or 32]
+    return data
+
+
+def draft_summary(values):
+    products = [{"key":k,"name":name,"meter":values.get(k+"_meter",""),
+                 "piece":values.get(k+"_piece",""),"note":values.get(k+"_note","")}
+                for k,name in ITEMS.items() if values.get(k)]
+    return {"products":products, "materials":values.get("materials",[]),
+            "services":values.get("services",[]), **{k:values.get(k,"") for k in EXTRA}}
+
+
+def private_json(data, status=200):
+    response = JsonResponse(data, status=status)
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Referrer-Policy"] = "same-origin"
+    return response
+
+
+@never_cache
+@require_POST
+def save_draft(request, token):
+    if settings.LIMONA_DEV_MODE:
+        raise Http404
+    invitation = get_object_or_404(CraftsmanSurvey, token=token, active=True)
+    if invitation.submitted_at:
+        return private_json({"error":"submitted"}, 409)
+    try:
+        revision = int(request.POST.get("revision", ""))
+        writer = str(uuid.UUID(request.POST.get("writer", "")))
+        if not 0 <= revision < 2147483647:
+            raise ValueError
+    except (ValueError, AttributeError):
+        return private_json({"error":"invalid"}, 400)
+    now = timezone.now()
+    try:
+        changed = CraftsmanSurvey.objects.filter(pk=invitation.pk, active=True,
+            submitted_at__isnull=True, draft_revision=revision).update(
+                draft={"values":draft_values(request.POST),"writer":writer},
+                draft_revision=F("draft_revision")+1, draft_saved_at=now)
+    except DatabaseError:
+        return private_json({"error":"unavailable"}, 503)
+    if not changed:
+        return private_json({"error":"conflict"}, 409)
+    return private_json({"revision":revision+1,"saved_at":now.isoformat()})
+
+
 @never_cache
 @require_http_methods(["GET", "POST"])
 def survey(request, token):
     if settings.LIMONA_DEV_MODE:
         raise Http404
     invitation = get_object_or_404(CraftsmanSurvey, token=token, active=True)
-    form = SurveyForm(request.POST if request.method == "POST" else None)
+    form = SurveyForm(request.POST if request.method == "POST" else None,
+                      initial=invitation.draft.get("values", {}))
     message = ""
     if request.method == "POST" and invitation.submitted_at is None and form.is_valid():
         try:
-            CraftsmanSurvey.objects.filter(pk=invitation.pk, active=True, submitted_at__isnull=True).update(answers=form.payload(), submitted_at=timezone.now())
+            CraftsmanSurvey.objects.filter(pk=invitation.pk, active=True, submitted_at__isnull=True).update(answers=form.payload(), submitted_at=timezone.now(), draft={}, draft_saved_at=timezone.now())
         except DatabaseError:
             message = "შენახვა ვერ მოხერხდა. კიდევ ერთხელ დააჭირეთ გაგზავნას."
         else:
             return redirect(reverse("craftsman_survey", kwargs={"token":token}))
-    response = render(request, "public/craftsman_survey.html", {"form":form, "groups":form.grouped_rows(), "extra":[form[k] for k in EXTRA], "submitted":invitation.submitted_at is not None, "message":message})
+    response = render(request, "public/craftsman_survey.html", {"form":form, "groups":form.grouped_rows(), "extra":[form[k] for k in EXTRA], "submitted":invitation.submitted_at is not None, "message":message, "draft_state":{"revision":invitation.draft_revision, "writer":invitation.draft.get("writer",""), "saved":bool(invitation.draft_saved_at)}, "draft_url":reverse("craftsman_survey_draft", kwargs={"token":token})})
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["Content-Language"] = "ka"
