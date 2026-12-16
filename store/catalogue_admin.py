@@ -2,7 +2,7 @@ from django.contrib import admin
 from django import forms
 from django.contrib.auth.admin import UserAdmin, GroupAdmin
 from django.contrib.auth.models import User, Group
-from .models import CatalogueCategory, CatalogueProduct, QuoteRequest, Customer
+from .models import CatalogueCategory, CatalogueProduct, QuoteRequest, Customer, WorkshopVisit
 
 
 class LimonaAdmin(admin.AdminSite):
@@ -32,9 +32,12 @@ class LimonaAdmin(admin.AdminSite):
                 ],
                 "statuses":[{"label":label,"count":counts.get(key,0),"percent":round(100*counts.get(key,0)/total) if total else 0} for key,label in QuoteRequest.Status.choices],
             }
+        if request.user.has_perm("store.view_workshopvisit") or request.user.has_perm("store.change_workshopvisit"):
+            visits = WorkshopVisit.objects.filter(created_at__date__gte=today-timedelta(days=29),created_at__date__lte=today)
+            context["visits"] = {"total":visits.count(),"ordered":visits.filter(ordered=True).count()}
         if request.user.has_perm("store.view_dailypublicevent"):
             counts = dict(DailyPublicEvent.objects.filter(day__gte=today-timedelta(days=29),day__lte=today).order_by().values_list("event").annotate(n=Sum("count")))
-            context["analytics"] = [{"label":label,"value":counts.get(key,0)} for key,label in (("view","გვერდის ნახვები"),("call","დარეკვის ღილაკი"),("facebook","Facebook"),("quote_click","ფასის მოთხოვნის ღილაკი"),("product_click","პროდუქტზე გადასვლა"),("quote_sent","გაგზავნილი მოთხოვნები"))]
+            context["analytics"] = [{"label":label,"value":counts.get(key,0)} for key,label in (("view","გვერდის ნახვები"),("call","დარეკვის ღილაკი"),("facebook","Facebook"),("maps_click","რუკაზე გადასვლა"),("quote_click","ფასის მოთხოვნის ღილაკი"),("product_click","პროდუქტზე გადასვლა"),("quote_sent","გაგზავნილი მოთხოვნები"))]
         return super().index(request, extra_context=context)
 
 
@@ -131,7 +134,7 @@ class ProductAdmin(admin.ModelAdmin):
     list_filter = ("published", "featured", "category")
     readonly_fields = ("updated_at",)
     fieldsets = (
-        ("ძირითადი ინფორმაცია", {"fields": ("category", "slug", "price", "position", "featured", "published")}),
+        ("ძირითადი ინფორმაცია", {"fields": ("category", "slug", "price_per_meter", "price_per_piece", "price", "position", "featured", "published")}),
         ("ქართული", {"fields": ("name_ka", "description_ka")}),
         ("Русский", {"fields": ("name_ru", "description_ru")}),
         ("English", {"fields": ("name_en", "description_en")}),
@@ -256,3 +259,12 @@ class DailyPublicEventAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(WorkshopVisit, site=catalogue_admin)
+class WorkshopVisitAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "source", "ordered")
+    fields = ("source", "ordered")
+    list_filter = ("source", "ordered", "created_at")
+    date_hierarchy = "created_at"
+    list_editable = ("ordered",)
