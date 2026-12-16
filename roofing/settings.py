@@ -200,3 +200,7 @@ QUOTE_REQUESTS_ENABLED = env.bool("QUOTE_REQUESTS_ENABLED", default=False) and n
 PUBLIC_ANALYTICS_ENABLED = not LIMONA_DEV_MODE and env.bool("PUBLIC_ANALYTICS_ENABLED", default=True) and (
     not os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV") == "production"
 )
+
+# Dedicated optional LIMONA bot. Never reuse another project's bot.
+LIMONA_TELEGRAM_TOKEN = env("LIMONA_TELEGRAM_TOKEN", default="")
+LIMONA_TELEGRAM_CHAT_ID = env("LIMONA_TELEGRAM_CHAT_ID", default="")
