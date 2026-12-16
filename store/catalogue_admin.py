@@ -105,3 +105,22 @@ class CraftsmanSurveyAdmin(admin.ModelAdmin):
         extra = [("მასალა", ", ".join(data.get("materials",[]))), ("მომსახურება", ", ".join(data.get("services",[])))] + [(label, data.get(k,"")) for k,label in EXTRA.items()]
         details = format_html_join("", "<p><strong>{}</strong>: {}</p>", ((k,v) for k,v in extra if v))
         return format_html('<table><thead><tr><th>ნაწარმი</th><th>მეტრი</th><th>ცალი</th><th>შენიშვნა</th></tr></thead><tbody>{}</tbody></table>{}', table, details)
+
+from .models import DailyPublicEvent
+
+@admin.register(DailyPublicEvent, site=catalogue_admin)
+class DailyPublicEventAdmin(admin.ModelAdmin):
+    list_display = ("day", "event", "page", "language", "count")
+    list_filter = ("event", "page", "language", "day")
+    date_hierarchy = "day"
+    readonly_fields = list_display
+    actions = None
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
