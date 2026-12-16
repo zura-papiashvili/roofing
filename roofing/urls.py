@@ -1,5 +1,5 @@
 from django.urls import path
-from . import public_seo
+from . import public_seo, quotes
 from store.catalogue_admin import catalogue_admin
 
 urlpatterns = [
@@ -10,6 +10,8 @@ urlpatterns = [
 for lang, prefix in (("ka", ""), ("ru", "ru/"), ("en", "en/")):
     urlpatterns += [
         path(prefix, public_seo.home, {"lang": lang}, name="home_" + lang),
+        path(prefix + "quote/", quotes.quote, {"lang": lang}, name="quote_" + lang),
+        path(prefix + "quote/<slug:slug>/", quotes.quote, {"lang": lang}, name="quote_product_" + lang),
         path(prefix + "products/", public_seo.catalogue, {"lang": lang}, name="catalogue_" + lang),
         path(prefix + "products/<slug:slug>/", public_seo.product, {"lang": lang}, name="product_" + lang),
     ]

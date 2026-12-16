@@ -192,3 +192,6 @@ PUBLIC_INDEXING_ENABLED = not LIMONA_DEV_MODE and env.bool("PUBLIC_INDEXING_ENAB
 )
 # Legacy flows are not approved for public use yet. Enable only in isolated development.
 LEGACY_ROUTES_ENABLED = env.bool("LEGACY_ROUTES_ENABLED", default=False) and not os.environ.get("VERCEL")
+
+# Keep public personal-data intake disabled until credentials are rotated and launch is approved.
+QUOTE_REQUESTS_ENABLED = env.bool("QUOTE_REQUESTS_ENABLED", default=False) and not LIMONA_DEV_MODE

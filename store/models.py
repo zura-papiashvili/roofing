@@ -170,3 +170,36 @@ class CatalogueProduct(models.Model):
         if self.published and any(not getattr(self, field).strip() for field in
                                   ("name_ka", "name_ru", "name_en", "description_ka", "description_ru", "description_en")):
             raise ValidationError("გამოსაქვეყნებლად შეავსეთ სამივე ენა.")
+
+class QuoteRequest(models.Model):
+    class Status(models.TextChoices):
+        NEW = "new", "ახალი"
+        CONTACTED = "contacted", "დაკავშირებული"
+        QUOTED = "quoted", "ფასი შეთავაზებულია"
+        ACCEPTED = "accepted", "მიღებული"
+        CLOSED = "closed", "დახურული"
+
+    product = models.ForeignKey(CatalogueProduct, null=True, blank=True, on_delete=models.SET_NULL, verbose_name="პროდუქტი")
+    product_name = models.CharField("პროდუქტის დასახელება", max_length=160, blank=True)
+    customer_name = models.CharField("სახელი", max_length=100)
+    phone = models.CharField("ტელეფონი", max_length=32)
+    dimensions = models.CharField("ზომები", max_length=200, blank=True)
+    quantity = models.PositiveIntegerField("რაოდენობა", default=1)
+    material = models.CharField("მასალა", max_length=160, blank=True)
+    thickness = models.CharField("სისქე", max_length=100, blank=True)
+    color = models.CharField("ფერი", max_length=100, blank=True)
+    details = models.TextField("დამატებითი ინფორმაცია", max_length=2000, blank=True)
+    locale = models.CharField("ენა", max_length=2)
+    status = models.CharField("სტატუსი", max_length=12, choices=Status.choices, default=Status.NEW)
+    quoted_price = models.DecimalField("შეთავაზებული ფასი GEL", max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)])
+    staff_note = models.TextField("შიდა შენიშვნა", blank=True)
+    created_at = models.DateTimeField("მიღებულია", auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "ფასის მოთხოვნა"
+        verbose_name_plural = "ფასის მოთხოვნები"
+
+    def __str__(self):
+        return f"#{self.pk} — {self.product_name or 'ინდივიდუალური დეტალი'}"

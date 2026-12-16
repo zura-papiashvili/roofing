@@ -161,6 +161,7 @@ def card(product, lang):
             "description": getattr(product, "description_" + lang),
             "category": getattr(product.category, "name_" + lang),
             "url": catalogue_path(lang, "products/" + product.slug + "/"),
+            "quote_url": catalogue_path(lang, "quote/" + product.slug + "/"),
             "image": product.image_url if product.image_url.startswith("https://") else "",
             "price": product.price, "material": product.material, "dimensions": product.dimensions,
             "thickness": product.thickness, "colors": product.colors}
@@ -176,6 +177,7 @@ def page(request, lang, template, suffix="", title=None, description=None, **ext
                               for code, label in (("ka", "ქართული"), ("ru", "Русский"), ("en", "English"))],
                "default_url": public_url(catalogue_path("ka", suffix)),
                "home_url": HOME_PATHS[lang], "products_url": catalogue_path(lang, "products/"),
+               "quote_url": catalogue_path(lang, "quote/"), "quote_label": {"ka": "ფასის მოთხოვნა", "ru": "Запрос стоимости", "en": "Request a quote"}[lang],
                "contact_url": HOME_PATHS[lang] + "#contact", "facebook_url": FACEBOOK_URL, "phone": PHONE,
                "indexable": settings.PUBLIC_INDEXING_ENABLED and not request.GET,
                **extra}
