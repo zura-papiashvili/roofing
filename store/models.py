@@ -287,6 +287,7 @@ class WorkshopVisit(models.Model):
 
 
 class McpGrant(models.Model):
+    scopes = models.CharField(max_length=64, default="mcp:read")
     client_digest = models.CharField(max_length=64)
     redirect_uri = models.CharField(max_length=500)
     challenge = models.CharField(max_length=43)
@@ -305,3 +306,15 @@ class McpGrant(models.Model):
         verbose_name = "MCP წვდომა"
         verbose_name_plural = "MCP წვდომები"
         ordering = ["-created_at"]
+
+
+class McpWriteAudit(models.Model):
+    grant = models.ForeignKey(McpGrant, on_delete=models.PROTECT)
+    tool = models.CharField(max_length=64)
+    target = models.CharField(max_length=128, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "MCP ცვლილება"
+        verbose_name_plural = "MCP ცვლილებების ისტორია"
