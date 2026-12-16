@@ -28,6 +28,14 @@ class AdminSetupTests(TestCase):
         self.assertEqual(AdminSetupUse.objects.count(),1)
         self.assertEqual(self.client.post(self.url,self.data).status_code,404)
 
+    def test_eight_character_password(self):
+        short = {"token":self.token,"password":"Y6!qR2z","confirm":"Y6!qR2z"}
+        self.assertEqual(self.client.post(self.url,short).status_code,200)
+        self.assertFalse(get_user_model().objects.filter(username="admin").exists())
+        valid = {"token":self.token,"password":"Y6!qR2zx","confirm":"Y6!qR2zx"}
+        self.assertContains(self.client.post(self.url,valid),"პაროლი დაყენებულია")
+        self.assertTrue(get_user_model().objects.get(username="admin").check_password(valid["password"]))
+
     def test_existing_admin_reset(self):
         user = get_user_model().objects.create_superuser(username="admin",password="old")
         self.assertContains(self.client.post(self.url,self.data),"პაროლი დაყენებულია")
