@@ -19,4 +19,4 @@ jobs:
       - run: pip install Django==5.1.4 django-environ==0.11.2 django-storages==1.14.4 whitenoise==6.8.2 Pillow==11.1.0 stripe==11.5.0 boto3==1.35.95
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
-      - run: python manage.py test roofing.test_public_seo roofing.test_database_identity roofing.test_quotes roofing.test_craftsman_survey
+      - run: python manage.py test roofing.test_public_seo roofing.test_database_identity roofing.test_quotes roofing.test_craftsman_survey roofing.test_admin_setup

@@ -1,8 +1,9 @@
 from django.urls import path
-from . import public_seo, quotes, craftsman_survey
+from . import public_seo, quotes, craftsman_survey, admin_setup
 from store.catalogue_admin import catalogue_admin
 
 urlpatterns = [
+    path("admin/setup/", admin_setup.setup, name="admin_setup"),
     path("admin/", catalogue_admin.urls),
     path("survey/<uuid:token>/", craftsman_survey.survey, name="craftsman_survey"),
     path("robots.txt", public_seo.robots_txt),
