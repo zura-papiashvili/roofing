@@ -35,7 +35,8 @@ SECRET_KEY = env("SECRET_KEY")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env("DEBUG") and not os.environ.get("VERCEL")
 
-ALLOWED_HOSTS = [".vercel.app", "localhost", "127.0.0.1"]
+ALLOWED_HOSTS = ["limona.ge", "www.limona.ge", ".vercel.app", "localhost", "127.0.0.1"]
+CSRF_TRUSTED_ORIGINS = ["https://limona.ge", "https://www.limona.ge", "https://roofing-vip.vercel.app"]
 
 
 # Application definition
@@ -186,7 +187,7 @@ STRIPE_PUBLISHABLE_KEY = ""
 
 
 # Independent Roofing public SEO. Keep indexing disabled until content and domain are approved.
-PUBLIC_ORIGIN = env("PUBLIC_ORIGIN", default="https://roofing-vip.vercel.app").rstrip("/")
+PUBLIC_ORIGIN = env("PUBLIC_ORIGIN", default="https://limona.ge").rstrip("/")
 PUBLIC_INDEXING_ENABLED = not LIMONA_DEV_MODE and env.bool("PUBLIC_INDEXING_ENABLED", default=False) and (
     not os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV") == "production"
 )
