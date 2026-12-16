@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_http_methods
 from django.views.decorators.cache import never_cache
 from .public_seo import page, products, catalogue_path
+from .notifications import notify_quote
 from store.models import QuoteRequest, Customer
 from store.configurator import configuration
 
@@ -144,10 +145,15 @@ def quote(request, lang="ka", slug=None):
             try:
                 with transaction.atomic():
                     customer, _ = Customer.objects.get_or_create(phone_key=phone_key, defaults={"name": fields["customer_name"], "phone": fields["phone"]})
-                    QuoteRequest.objects.create(product=product, product_name=product_name, locale=lang, customer=customer, configuration=config, **fields)
+                    quote = QuoteRequest.objects.create(product=product, product_name=product_name, locale=lang, customer=customer, configuration=config, **fields)
             except DatabaseError:
                 message = copy["error"]
             else:
+                # Notification failure must not undo an accepted request.
+                try:
+                    notify_quote(quote)
+                except DatabaseError:
+                    pass
                 request.session["last_quote_at"] = now
                 request.session["quote_success"] = True
                 return redirect(catalogue_path(lang, suffix))
