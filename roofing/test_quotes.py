@@ -121,3 +121,53 @@ class QuoteTests(TestCase):
             self.assertIn(str(q.pk),body["text"])
             self.assertNotIn(self.data["phone"],body["text"])
             self.assertNotIn(self.data["customer_name"],body["text"])
+
+
+    @override_settings(QUOTE_REQUESTS_ENABLED=False)
+    def test_public_profile_without_online_quote(self):
+        self.product.profile = "ridge"
+        self.product.dimension_limits = {"a":[100,300],"b":[100,300],"length":[100,3000]}
+        self.product.save()
+        for prefix in ("/","/ru/","/en/"):
+            response = self.client.get(prefix+"products/example/")
+            self.assertContains(response,'id="product-profile"')
+            self.assertContains(response,'id="profile-a"')
+            self.assertContains(response,'min="100" max="300"')
+            self.assertContains(response,'id="profile-area"')
+        self.product.profile = ""
+        self.product.dimension_limits = {}
+        self.product.save()
+        self.assertNotContains(self.client.get("/products/example/"),'id="product-profile"')
+
+    def test_workshop_order_permissions_and_conversion(self):
+        from decimal import Decimal
+        from store.models import WorkshopOrder
+        self.client.post("/quote/",self.data)
+        quote = QuoteRequest.objects.get()
+        url = "/admin/store/quoterequest/"
+        orders_url = "/admin/store/workshoporder/"
+        self.client.force_login(get_user_model().objects.create_user("orderstaff",is_staff=True))
+        self.assertEqual(self.client.get(orders_url).status_code,403)
+        self.client.force_login(get_user_model().objects.create_superuser("orderowner",password="test"))
+        data={"action":"create_workshop_orders","_selected_action":str(quote.pk)}
+        self.client.post(url,data)
+        self.assertFalse(WorkshopOrder.objects.exists())
+        quote.status=QuoteRequest.Status.ACCEPTED
+        quote.quoted_price=Decimal("120.00")
+        quote.save()
+        self.assertEqual(self.client.post(url,data).status_code,302)
+        self.client.post(url,data)
+        order=WorkshopOrder.objects.get()
+        self.assertEqual(order.quote,quote)
+        self.assertEqual(order.total,Decimal("120.00"))
+        order.paid=Decimal("30.00")
+        order.cost=Decimal("75.00")
+        self.assertEqual(order.balance,Decimal("90.00"))
+        self.assertEqual(order.gross_margin,Decimal("45.00"))
+        self.assertContains(self.client.get(orders_url),quote.customer_name)
+        self.assertEqual(self.client.get("/admin/").context["orders"]["open"],1)
+        self.assertEqual(self.client.get(orders_url+str(order.pk)+"/delete/").status_code,403)
+        from django.core.exceptions import ValidationError
+        order.paid=Decimal("121.00")
+        with self.assertRaises(ValidationError):
+            order.full_clean()

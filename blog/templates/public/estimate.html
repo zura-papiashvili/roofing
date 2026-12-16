@@ -1,0 +1,27 @@
+{% load l10n %}
+<section class="step" id="unit-estimate" style="margin:20px 0">
+<h2>{{ copy.estimate_title }}</h2>
+<label for="estimate-unit">{{ copy.estimate_unit }}</label>
+<select id="estimate-unit" style="display:block;width:100%;padding:10px;margin:6px 0 12px">
+{% if item.price_per_meter != None %}<option value="meter" data-price="{{ item.price_per_meter|unlocalize }}">{{ copy.meter }}</option>{% endif %}
+{% if item.price_per_piece != None %}<option value="piece" data-price="{{ item.price_per_piece|unlocalize }}">{{ copy.piece }}</option>{% endif %}
+</select>
+<label for="estimate-quantity">{{ copy.estimate_quantity }}</label>
+<input id="estimate-quantity" type="number" inputmode="decimal" value="1" min="0.01" max="1000000" step="0.01" style="display:block;width:100%;padding:10px;margin:6px 0 12px">
+<p><strong>{{ copy.estimate_total }}: <output id="estimate-total" aria-live="polite">—</output></strong></p>
+<p class="muted">{{ copy.estimate_note }}</p>
+<noscript>{{ copy.estimate_note }}</noscript>
+</section>
+<script>
+(()=>{const unit=document.getElementById("estimate-unit"), qty=document.getElementById("estimate-quantity"), out=document.getElementById("estimate-total");
+const format=new Intl.NumberFormat(document.documentElement.lang,{style:"currency",currency:"GEL",maximumFractionDigits:2,minimumFractionDigits:2});
+function calculate(){
+const piece=unit.value==="piece";
+qty.step=piece?"1":"0.01";qty.min=piece?"1":"0.01";
+const n=qty.valueAsNumber, price=Number(unit.selectedOptions[0].dataset.price);
+const total=n*price;
+out.textContent=Number.isFinite(n)&&n>0&&qty.checkValidity()&&Number.isFinite(total)&&price>=0?format.format(total):"—";
+}
+unit.addEventListener("change",()=>{if(unit.value==="piece"&&Number.isFinite(qty.valueAsNumber)&&qty.valueAsNumber>0)qty.value=Math.ceil(qty.valueAsNumber);calculate();});qty.addEventListener("input",calculate);calculate();
+})();
+</script>

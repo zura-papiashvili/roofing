@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_safe
 from django.utils.translation import override
 from store.models import CatalogueCategory, CatalogueProduct
+from store.configurator import configuration
 from django.db.models import Case, When, Value, BooleanField
 
 COPY = {
@@ -150,6 +151,160 @@ VISIT_COPY = {
 for lang, visit_copy in VISIT_COPY.items():
     COPY[lang].update(visit_copy)
 
+MARKET_COPY = {
+  "ka": {
+    "title": "სახურავის აქსესუარები და თუნუქის დეტალები თბილისში | ლიმონა (LIMONA)",
+    "intro": "სახურავის აქსესუარები და თუნუქის დეტალები ინდივიდუალური ზომებით, პირდაპირ მწარმოებლისგან თბილისში. დაგვიკავშირდით ფორმის, მასალის, ფერის, ფასისა და დამზადების ვადის შესათანხმებლად.",
+    "why": "რატომ LIMONA?",
+    "benefits": [
+      [
+        "50-წლიანი გამოცდილება",
+        "ხელოსნის მრავალწლიანი პროფესიული გამოცდილება თუნუქის დამუშავებაში."
+      ],
+      [
+        "ინდივიდუალური ზომები",
+        "დეტალის ფორმა და ზომები შეუთანხმეთ უშუალოდ მწარმოებელს."
+      ],
+      [
+        "აზომვა და მიწოდება",
+        "ადგილზე ზომების აღება და მიწოდება წინასწარი შეთანხმებით."
+      ],
+      [
+        "საბითუმო შეკვეთები",
+        "შეათანხმეთ რაოდენობა, ფერი და დამზადების ვადა."
+      ]
+    ],
+    "faq_heading": "ხშირად დასმული კითხვები",
+    "faq": [
+      [
+        "როგორ განისაზღვრება თუნუქის დეტალის ფასი?",
+        "ფასი დამოკიდებულია ზომებზე, ფორმაზე, მასალაზე, სისქეზე, საფარსა და რაოდენობაზე. ზუსტი ფასი შეათანხმეთ საწარმოსთან."
+      ],
+      [
+        "შეიძლება ინდივიდუალური ზომებით დამზადება?",
+        "დიახ. მოგვაწოდეთ ზომები და, თუ გაქვთ, ფოტო ან ესკიზი."
+      ],
+      [
+        "სად მდებარეობს საწარმო?",
+        "თბილისში, დავით გურამიშვილის 188 ე-ში. მოსვლამდე დაგვირეკეთ სამუშაო საათების დასაზუსტებლად."
+      ]
+    ],
+    "catalog_title": "სახურავის აქსესუარების კატალოგი | LIMONA",
+    "catalog_description": "სახურავისა და თუნუქის დეტალების კატალოგი. შეარჩიეთ პროდუქტი და შეათანხმეთ ზომები, ფასი და დამზადების პირობები თბილისში."
+  },
+  "ru": {
+    "title": "Кровельные аксессуары и детали из листового металла в Тбилиси | Лимона (LIMONA)",
+    "intro": "Кровельные аксессуары и детали из листового металла по индивидуальным размерам напрямую от производителя в Тбилиси. Согласуйте форму, материал, цвет, цену и сроки изготовления.",
+    "why": "Почему LIMONA?",
+    "benefits": [
+      [
+        "50 лет опыта",
+        "Многолетний профессиональный опыт мастера в обработке листового металла."
+      ],
+      [
+        "Индивидуальные размеры",
+        "Согласуйте форму и размеры непосредственно с производителем."
+      ],
+      [
+        "Замеры и доставка",
+        "Замеры на месте и доставка по предварительному согласованию."
+      ],
+      [
+        "Оптовые заказы",
+        "Согласуйте количество, цвет и сроки изготовления."
+      ]
+    ],
+    "faq_heading": "Частые вопросы",
+    "faq": [
+      [
+        "От чего зависит цена детали?",
+        "Цена зависит от размеров, формы, материала, толщины, покрытия и количества. Точную стоимость согласуйте с производителем."
+      ],
+      [
+        "Можно ли изготовить детали по индивидуальным размерам?",
+        "Да. Сообщите размеры и предоставьте фото или эскиз, если они есть."
+      ],
+      [
+        "Где находится производство?",
+        "Тбилиси, проспект Давида Гурамишвили, 188 Е. Перед визитом уточните часы работы по телефону."
+      ]
+    ],
+    "catalog_title": "Каталог кровельных аксессуаров | LIMONA",
+    "catalog_description": "Каталог кровельных элементов и деталей из листового металла. Согласуйте размеры, стоимость и условия изготовления в Тбилиси."
+  },
+  "en": {
+    "title": "Custom roofing accessories and sheet metal components in Tbilisi | LIMONA",
+    "intro": "Custom roofing accessories and sheet metal components directly from the manufacturer in Tbilisi. Contact us to discuss the shape, material, colour, price and production time.",
+    "why": "Why LIMONA?",
+    "benefits": [
+      [
+        "50 years of experience",
+        "Decades of professional sheet metal experience from our craftsman."
+      ],
+      [
+        "Custom dimensions",
+        "Discuss the shape and measurements directly with the manufacturer."
+      ],
+      [
+        "Measuring and delivery",
+        "On-site measurements and delivery by prior arrangement."
+      ],
+      [
+        "Wholesale orders",
+        "Discuss the quantity, colour and production time."
+      ]
+    ],
+    "faq_heading": "Frequently asked questions",
+    "faq": [
+      [
+        "How is the price of a component calculated?",
+        "The price depends on dimensions, shape, material, thickness, coating and quantity. Confirm the final price with the workshop."
+      ],
+      [
+        "Can I order custom sizes?",
+        "Yes. Provide your measurements and a photo or sketch if available."
+      ],
+      [
+        "Where is the workshop?",
+        "188 E David Guramishvili Avenue, Tbilisi. Please call before visiting to confirm opening hours."
+      ]
+    ],
+    "catalog_title": "Roofing accessories catalogue | LIMONA",
+    "catalog_description": "Explore roofing accessories and sheet metal components. Confirm custom dimensions, prices and manufacturing requirements in Tbilisi."
+  }
+}
+for lang, market_copy in MARKET_COPY.items():
+    COPY[lang].update(market_copy)
+
+ESTIMATE_COPY = {
+  "ka": {
+    "estimate_title": "სავარაუდო ღირებულება",
+    "estimate_quantity": "რაოდენობა",
+    "estimate_unit": "საზომი ერთეული",
+    "estimate_total": "სავარაუდო ჯამი",
+    "estimate_note": "ეს არის მხოლოდ მითითებული ერთეულის ფასის მიხედვით გამოთვლილი თანხა. საბოლოო ფასზე შეთანხმდით საწარმოსთან.",
+    "estimate_invalid": "მიუთითეთ დადებითი რაოდენობა."
+  },
+  "ru": {
+    "estimate_title": "Ориентировочная стоимость",
+    "estimate_quantity": "Количество",
+    "estimate_unit": "Единица измерения",
+    "estimate_total": "Ориентировочная сумма",
+    "estimate_note": "Расчёт только по указанной цене за единицу. Окончательную стоимость согласуйте с производителем.",
+    "estimate_invalid": "Укажите положительное количество."
+  },
+  "en": {
+    "estimate_title": "Estimated cost",
+    "estimate_quantity": "Quantity",
+    "estimate_unit": "Unit",
+    "estimate_total": "Estimated total",
+    "estimate_note": "This is an estimate using the listed unit price only. Confirm the final price with the workshop.",
+    "estimate_invalid": "Enter a positive quantity."
+  }
+}
+for lang, estimate_copy in ESTIMATE_COPY.items():
+    COPY[lang].update(estimate_copy)
+
 from urllib.parse import urlencode
 MAPS_URL = "https://www.google.com/maps/search/?" + urlencode({"api":1,"query":"თბილისი, გურამიშვილის 188 ე, საქართველო"})
 
@@ -229,7 +384,7 @@ def catalogue(request, lang="ka"):
     params = request.GET.copy()
     params.pop("page", None)
     return page(request, lang, "public/catalogue.html", "products/",
-                title=COPY[lang]["nav_products"] + " | LIMONA", cards=[card(p, lang) for p in pagination],
+                title=COPY[lang]["catalog_title"], description=COPY[lang]["catalog_description"], cards=[card(p, lang) for p in pagination],
                 categories=categories, selected=category, query=q, pagination=pagination,
                 indexable=settings.PUBLIC_INDEXING_ENABLED and not request.GET and bool(pagination.paginator.count),
                 querystring=params.urlencode())
@@ -240,7 +395,7 @@ def product(request, slug, lang="ka"):
     p = get_object_or_404(products(), slug=slug)
     item = card(p, lang)
     return page(request, lang, "public/product.html", "products/" + p.slug + "/",
-                title=item["name"] + " | LIMONA", description=item["description"][:160], item=item)
+                title=item["name"] + " | LIMONA", description=item["description"][:160], item=item, profile=p.profile, profile_dimensions=configuration(p, lang))
 
 
 @require_safe

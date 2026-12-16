@@ -318,3 +318,46 @@ class McpWriteAudit(models.Model):
         ordering = ["-created_at"]
         verbose_name = "MCP ცვლილება"
         verbose_name_plural = "MCP ცვლილებების ისტორია"
+
+
+class WorkshopOrder(models.Model):
+    class Status(models.TextChoices):
+        NEW = "new", "მიღებულია"
+        IN_PROGRESS = "in_progress", "მზადდება"
+        READY = "ready", "მზადაა"
+        DELIVERED = "delivered", "ჩაბარებულია"
+        CANCELLED = "cancelled", "გაუქმებულია"
+
+    quote = models.OneToOneField(QuoteRequest, null=True, blank=True, on_delete=models.SET_NULL, verbose_name="ფასის მოთხოვნა")
+    customer_name = models.CharField("კლიენტი", max_length=100)
+    phone = models.CharField("ტელეფონი", max_length=32, blank=True)
+    specification = models.TextField("ნაწარმი, ზომები და რაოდენობა", max_length=4000)
+    status = models.CharField("სტატუსი", max_length=16, choices=Status.choices, default=Status.NEW)
+    due_date = models.DateField("შესრულების ვადა", null=True, blank=True)
+    total = models.DecimalField("შეთანხმებული ფასი (₾)", max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)])
+    paid = models.DecimalField("გადახდილია (₾)", max_digits=12, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    cost = models.DecimalField("თვითღირებულება (₾)", max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)])
+    note = models.TextField("შიდა შენიშვნა", blank=True)
+    created_at = models.DateTimeField("შექმნილია", auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "საწარმოს შეკვეთა"
+        verbose_name_plural = "საწარმოს შეკვეთები"
+
+    def __str__(self):
+        return f"#{self.pk} — {self.customer_name}"
+
+    def clean(self):
+        super().clean()
+        if self.total is not None and self.paid is not None and self.paid > self.total:
+            raise ValidationError({"paid": "გადახდილი თანხა შეთანხმებულ ფასს არ უნდა აღემატებოდეს."})
+
+    @property
+    def balance(self):
+        return None if self.total is None else self.total - self.paid
+
+    @property
+    def gross_margin(self):
+        return None if self.total is None or self.cost is None else self.total - self.cost
