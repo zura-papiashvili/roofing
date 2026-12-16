@@ -138,6 +138,7 @@ from .configurator import SHAPES, validate_limits
 from django.conf import settings
 
 class CatalogueProduct(models.Model):
+    photo_data = models.BinaryField(blank=True, default=bytes, editable=False)
     profile = models.CharField("დეტალის ფორმა", max_length=12, blank=True, choices=SHAPES, default="")
     dimension_limits = models.JSONField("ზომების დიაპაზონი (მმ)", default=dict, blank=True)
     category = models.ForeignKey(CatalogueCategory, on_delete=models.PROTECT, verbose_name="კატეგორია")
@@ -192,6 +193,7 @@ class Customer(models.Model):
         return self.name
 
 class QuoteRequest(models.Model):
+    telegram_sent_at = models.DateTimeField("Telegram გაგზავნილია", null=True, blank=True, editable=False)
     customer = models.ForeignKey(Customer, null=True, blank=True, on_delete=models.SET_NULL, related_name="requests", verbose_name="კლიენტი")
     configuration = models.JSONField("კონფიგურაცია", default=dict, blank=True)
     follow_up = models.DateField("შემდეგი დაკავშირება", null=True, blank=True)

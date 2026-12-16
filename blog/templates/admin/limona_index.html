@@ -1,0 +1,14 @@
+{% extends "admin/index.html" %}
+{% block content %}
+<style>
+.limona-dash{margin-bottom:26px}.limona-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:12px 0 22px}.limona-kpi{padding:16px;border:1px solid var(--hairline-color);border-radius:10px;background:var(--body-bg)}.limona-kpi strong{display:block;font-size:28px;margin:8px 0}.limona-bar{height:9px;background:var(--darkened-bg);border-radius:6px;overflow:hidden;margin:5px 0 12px}.limona-bar span{height:100%;display:block;background:#699c79}.limona-link{display:inline-block;margin:8px 0 20px}.limona-dash h2{font-size:18px}
+</style>
+<div class="limona-dash"><h2>ბიზნესის მიმოხილვა</h2>
+{% if crm %}<div class="limona-grid">
+{% for kpi in crm.kpis %}<div class="limona-kpi"><span>{{ kpi.label }}</span><strong>{{ kpi.value }}</strong></div>{% endfor %}
+</div><h2>მოთხოვნების სტატუსები</h2>{% for status in crm.statuses %}<div>{{ status.label }} — {{ status.count }}</div><div class="limona-bar"><span style="width:{{ status.percent }}%"></span></div>{% endfor %}
+<a class="limona-link" href="{% url 'limona_admin:store_quoterequest_changelist' %}">ყველა მოთხოვნა →</a>
+{% endif %}
+{% if analytics %}<h2>ბოლო 30 დღის მოქმედებები</h2><div class="limona-grid">{% for item in analytics %}<div class="limona-kpi">{{ item.label }}<strong>{{ item.value }}</strong></div>{% endfor %}</div><a class="limona-link" href="{% url 'limona_admin:store_dailypublicevent_changelist' %}">სრული სტატისტიკა →</a>{% endif %}
+</div>{{ block.super }}
+{% endblock %}
