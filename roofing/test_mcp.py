@@ -22,12 +22,12 @@ class McpTests(TestCase):
         r=self.client.post("/mcp/register",json.dumps({"redirect_uris":[self.uri],"token_endpoint_auth_method":method}),content_type="application/json")
         self.assertEqual(r.status_code,201)
         return r.json()
-    def authorize(self,client_id):
+    def authorize(self,client_id,write=False):
         fields={"client_id":client_id,"redirect_uri":self.uri,"response_type":"code","state":"test-state","scope":"mcp:read","code_challenge":self.challenge,"code_challenge_method":"S256","resource":self.resource}
         self.assertEqual(self.client.get("/mcp/authorize",fields).status_code,302)
         self.client.force_login(self.owner)
         self.assertContains(self.client.get("/mcp/authorize",fields),"LIMONA")
-        response=self.client.post("/mcp/authorize",{**fields,"decision":"allow"})
+        response=self.client.post("/mcp/authorize",{**fields,"decision":"allow",**({"write_access":"on"} if write else {})})
         self.assertEqual(response.status_code,302)
         query=parse_qs(urlsplit(response["Location"]).query)
         self.assertEqual(query["iss"],["https://limona.ge"])
@@ -47,8 +47,9 @@ class McpTests(TestCase):
         self.assertEqual(self.exchange(client_id,code).status_code,400)
         self.assertEqual(self.rpc("initialize",{"protocolVersion":"2025-06-18"},access).json()["result"]["protocolVersion"],"2025-06-18")
         tools=self.rpc("tools/list",token=access).json()["result"]["tools"]
-        self.assertEqual(len(tools),5)
-        self.assertTrue(all(t["annotations"]["readOnlyHint"] for t in tools))
+        self.assertEqual(len(tools),16)
+        self.assertEqual(sum(t["annotations"]["readOnlyHint"] for t in tools),8)
+        self.assertEqual(self.rpc("tools/call",{"name":"record_workshop_visit","arguments":{"source":"google","ordered":True}},access).status_code,403)
         survey=CraftsmanSurvey.objects.create(label="Test",submitted_at=timezone.now(),answers={"products":[{"name":"Test ridge","meter":"12.50"}]})
         result=self.rpc("tools/call",{"name":"get_craftsman_survey","arguments":{"survey_id":survey.pk}},access).json()["result"]
         self.assertIn("12.50",result["content"][0]["text"])
@@ -74,3 +75,34 @@ class McpTests(TestCase):
         fields={"client_id":cid,"redirect_uri":self.uri,"response_type":"code","state":"s","scope":"mcp:read","code_challenge":self.challenge,"code_challenge_method":"S256","resource":self.resource}
         self.assertEqual(self.client.get("/mcp/authorize",fields).status_code,403)
         self.assertFalse(McpGrant.objects.exists())
+
+    def test_write_consent_and_audit(self):
+        from store.models import CatalogueCategory, CatalogueProduct, McpWriteAudit, WorkshopVisit
+        cid=self.register()["client_id"]
+        access=self.exchange(cid,self.authorize(cid,write=True)).json()["access_token"]
+        self.assertIn("mcp:write",McpGrant.objects.get().scopes)
+        def call(name, args):
+            return self.rpc("tools/call",{"name":name,"arguments":args},access).json()["result"]
+        def data(name,args):
+            result=call(name,args)
+            self.assertFalse(result.get("isError",False),result)
+            return json.loads(result["content"][0]["text"])
+        cat=data("create_category",{"slug":"test-cat","name_ka":"ტესტი","name_en":"Test","name_ru":"Тест"})["id"]
+        product=data("create_product",{"category_id":cat,"slug":"test-part","name_ka":"ტესტი","name_en":"Test","name_ru":"Тест","price_per_meter":"12.50"})["id"]
+        self.assertFalse(CatalogueProduct.objects.get(pk=product).published)
+        self.assertTrue(call("update_product",{"product_id":product,"price_per_meter":"-1"})["isError"])
+        self.assertTrue(call("set_product_publication",{"product_id":product,"published":True})["isError"])
+        data("update_product",{"product_id":product,"description_ka":"აღწერა","description_en":"Description","description_ru":"Описание"})
+        data("set_product_publication",{"product_id":product,"published":True})
+        self.assertTrue(CatalogueProduct.objects.get(pk=product).published)
+        survey=CraftsmanSurvey.objects.create(label="Test",submitted_at=timezone.now(),answers={"products":[{"key":"ridge","meter":"15.50","piece":"7.00"}]})
+        self.assertEqual(data("import_survey_products",{"survey_id":survey.pk})["created"],1)
+        ridge=CatalogueProduct.objects.get(slug="ridge")
+        self.assertEqual(str(ridge.price_per_meter),"15.50")
+        self.assertFalse(ridge.published)
+        self.assertEqual(data("import_survey_products",{"survey_id":survey.pk})["created"],0)
+        data("record_workshop_visit",{"source":"google","ordered":True})
+        self.assertEqual(WorkshopVisit.objects.count(),1)
+        self.assertEqual(McpWriteAudit.objects.count(),7)
+        McpGrant.objects.update(revoked=True)
+        self.assertEqual(self.rpc("tools/list",token=access).status_code,401)
