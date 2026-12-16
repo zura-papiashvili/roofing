@@ -2,11 +2,14 @@
 from xml.etree.ElementTree import Element, SubElement, tostring
 from django.conf import settings
 from django.core.paginator import Paginator
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseNotModified, Http404
+from django.utils.http import quote_etag
+import hashlib
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_safe
 from django.utils.translation import override
 from store.models import CatalogueCategory, CatalogueProduct
+from django.db.models import Case, When, Value, BooleanField
 
 COPY = {
   "ka": {
@@ -153,7 +156,7 @@ def catalogue_path(lang, suffix=""):
 
 
 def products():
-    return CatalogueProduct.objects.filter(published=True, category__active=True).select_related("category")
+    return CatalogueProduct.objects.filter(published=True, category__active=True).select_related("category").defer("photo_data").annotate(has_uploaded_photo=Case(When(photo_data=b"", then=Value(False)), default=Value(True), output_field=BooleanField()))
 
 
 def card(product, lang):
@@ -162,7 +165,7 @@ def card(product, lang):
             "category": getattr(product.category, "name_" + lang),
             "url": catalogue_path(lang, "products/" + product.slug + "/"),
             "quote_url": catalogue_path(lang, "quote/" + product.slug + "/"),
-            "image": product.image_url if product.image_url.startswith("https://") else "",
+            "image": "/photos/" + product.slug + "/" if product.has_uploaded_photo else (product.image_url if product.image_url.startswith("https://") else ""),
             "price": product.price, "material": product.material, "dimensions": product.dimensions,
             "thickness": product.thickness, "colors": product.colors}
 
@@ -262,3 +265,19 @@ class PublicIndexingMiddleware:
         ):
             response.headers["X-Robots-Tag"] = "noindex, follow"
         return response
+
+
+@require_safe
+def photo(request, slug):
+    if settings.LIMONA_DEV_MODE:
+        raise Http404
+    item = get_object_or_404(CatalogueProduct.objects.filter(published=True, category__active=True).only("photo_data"), slug=slug)
+    if not item.photo_data:
+        raise Http404
+    data = bytes(item.photo_data)
+    etag = quote_etag(hashlib.sha256(data).hexdigest())
+    response = HttpResponseNotModified() if request.headers.get("If-None-Match") == etag else HttpResponse(data, content_type="image/jpeg")
+    response["ETag"] = etag
+    response["Cache-Control"] = "public, max-age=300"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
