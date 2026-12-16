@@ -107,3 +107,12 @@ class PublicSeoTests(TestCase):
         self.assertEqual(response.status_code,302)
         self.assertEqual(WorkshopVisit.objects.filter(source="google",ordered=True).count(),1)
         self.assertEqual(self.client.get("/admin/").context["visits"],{"total":1,"ordered":1})
+
+    @override_settings(PUBLIC_ORIGIN="https://limona.ge", ALLOWED_HOSTS=["limona.ge", "roofing-vip.vercel.app"])
+    def test_custom_domain_seo(self):
+        for host in ("limona.ge", "roofing-vip.vercel.app"):
+            response = self.client.get("/en/", secure=True, HTTP_HOST=host)
+            self.assertContains(response, 'rel="canonical" href="https://limona.ge/en/"')
+            self.assertContains(response, 'hreflang="ka" href="https://limona.ge/"')
+        self.assertContains(self.client.get("/robots.txt", HTTP_HOST="limona.ge"), "Sitemap: https://limona.ge/sitemap.xml")
+        self.assertContains(self.client.get("/sitemap.xml", HTTP_HOST="limona.ge"), "<loc>https://limona.ge/</loc>")
