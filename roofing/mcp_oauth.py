@@ -139,7 +139,10 @@ def authorize(request):
     if request.method=="GET":
         response=render(request,"admin/mcp_consent.html",{"fields":fields})
         response["X-Robots-Tag"]="noindex, nofollow"
-        response["Referrer-Policy"]="no-referrer"
+        # no-referrer makes browser form POST Origin null, rejected by Django CSRF.
+        # same-origin preserves the origin for the local form, not external sites.
+        response["Referrer-Policy"]="same-origin"
+        response["X-Frame-Options"]="DENY"
         return response
     if data.get("decision")!="allow":
         return callback(fields,error="access_denied")
