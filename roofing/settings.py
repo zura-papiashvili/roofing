@@ -11,6 +11,8 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 """
 
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
+from .database_identity import validate_database_url
 import environ
 import os
 
@@ -85,18 +87,9 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "roofing.wsgi.app"
+WSGI_APPLICATION = "roofing.wsgi.application"
 
 
-# Database
-# https://docs.djangoproject.com/en/5.1/ref/settings/#databases
-
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
-}
 
 
 # Password validation
@@ -138,7 +131,7 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.1/howto/static-files/
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 
 STATICFILES_DIRS = [
     BASE_DIR / "static",
@@ -157,75 +150,42 @@ MEDIA_URL = "/media/"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# AWS S3 settings
-AWS_STORAGE_BUCKET_NAME = env("AWS_STORAGE_BUCKET_NAME")
-AWS_S3_REGION_NAME = env("AWS_S3_REGION_NAME")
-AWS_S3_ACCESS_KEY_ID = env("AWS_ACCESS_KEY_ID")
-AWS_SECRET_ACCESS_KEY = env("AWS_SECRET_ACCESS_KEY")
-AWS_S3_FILE_OVERWRITE = False
-
-
-AWS_S3_CUSTOM_DOMAIN = "%s.s3.amazonaws.com" % AWS_STORAGE_BUCKET_NAME
-
-STATICFILES_STORAGE = "storages.backends.s3boto3.S3Boto3Storage"
-
-
-STATICFILES_LOCATION = "static"
-MEDIAFILES_LOCATION = "media"
-
+# Separate storage and contact integrations; do not reuse legacy S3 or Stripe credentials.
 STORAGES = {
-    "default": {
-        "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
-        "OPTIONS": {
-            "location": MEDIAFILES_LOCATION,
-        },
-    },
-    "staticfiles": {
-        "BACKEND": "storages.backends.s3boto3.S3StaticStorage",
-        "OPTIONS": {
-            "location": STATICFILES_LOCATION,
-        },
-    },
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
 
+# Explicit development mode: no database writes until LIMONA credentials are set.
+LIMONA_DEV_MODE = env.bool("LIMONA_DEV_MODE", default=False)
+DATABASE_URL = env("DATABASE_URL", default="")
+if DATABASE_URL:
+    validate_database_url(DATABASE_URL)
+    DATABASES = {"default": env.db_url_config(DATABASE_URL)}
+    DATABASES["default"]["CONN_MAX_AGE"] = 0
+    DATABASES["default"].setdefault("OPTIONS", {})["sslmode"] = "require"
+else:
+    if os.environ.get("VERCEL_ENV") == "production" and not LIMONA_DEV_MODE:
+        raise ImproperlyConfigured("LIMONA DATABASE_URL is required")
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 
-# Database configuration
-
-DATABASES = {
-    "default": {
-        "ENGINE": env("DB_ENGINE"),
-        "NAME": env("DB_NAME"),
-        "USER": env("DB_USER"),
-        "PASSWORD": env("DB_PASSWORD"),
-        "HOST": env("DB_HOST"),
-        "PORT": env("DB_PORT"),
-    }
-}
-
-
-# Email configuration
-
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = env("EMAIL_HOST")
-EMAIL_PORT = env("EMAIL_PORT")
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = env("EMAIL_HOST_USER")
-EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD")
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL")
-
+# These features stay disabled until separately configured.
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+EMAIL_HOST_USER = ""
+DEFAULT_FROM_EMAIL = "webmaster@localhost"
 
 # Session configuration
 
 SESSION_COOKIE_AGE = 36000004
 
 
-STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY")
-STRIPE_PUBLISHABLE_KEY = env("STRIPE_PUBLISHABLE_KEY")
+STRIPE_SECRET_KEY = ""
+STRIPE_PUBLISHABLE_KEY = ""
 
 
 # Independent Roofing public SEO. Keep indexing disabled until content and domain are approved.
 PUBLIC_ORIGIN = env("PUBLIC_ORIGIN", default="https://roofing-vip.vercel.app").rstrip("/")
-PUBLIC_INDEXING_ENABLED = env.bool("PUBLIC_INDEXING_ENABLED", default=False) and (
+PUBLIC_INDEXING_ENABLED = not LIMONA_DEV_MODE and env.bool("PUBLIC_INDEXING_ENABLED", default=False) and (
     not os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV") == "production"
 )
 # Legacy flows are not approved for public use yet. Enable only in isolated development.

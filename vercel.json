@@ -4,5 +4,11 @@
   "regions": [
     "fra1"
   ],
-  "buildCommand": "python manage.py check --settings=roofing.settings_preview"
+  "buildCommand": "python scripts/vercel_migrate.py",
+  "git": {
+    "deploymentEnabled": {
+      "*": false,
+      "main": true
+    }
+  }
 }

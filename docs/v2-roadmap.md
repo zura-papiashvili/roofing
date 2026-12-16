@@ -3,7 +3,7 @@
 First increment: Georgian default homepage, Russian homepage, stable canonical URLs, reciprocal hreflang, Open Graph, robots.txt, sitemap, isolated CI tests. The confirmed brand is LIMONA (Georgian: ლიმონა; Russian: Лимона), named after the founder’s nickname. Use graphite and lemon accents as the preliminary visual direction. The existing VakhoRoof Facebook URL remains unchanged. Final logo, domain, products, photos, address, and pricing need confirmation.
 
 ## Release guard
-- Do not merge until production database, storage, dependencies, deployment runtime and legacy checkout are reviewed.
+- Development project: merge tested increments to main; keep the unfinished site noindex and legacy payment routes disabled. Production is the Vercel deployment target, not a public launch approval.
 - Set PUBLIC_ORIGIN to the verified HTTPS domain. PUBLIC_INDEXING_ENABLED defaults to false; only enable on the approved production release. Preview never enables indexing on Vercel.
 - Do not run production migrations from preview. Use separate preview database/storage and credentials. The CI settings use in-memory SQLite and dummy credentials only.
 - Existing catalogue, checkout, blog and private routes are retained as legacy; noindex until reviewed and translated. The old checkout is NOT approved for use: review CSRF, server-side totals, order access tokens, payment verification and currency. Disable real payments before exposing preview.
@@ -19,3 +19,9 @@ First increment: Georgian default homepage, Russian homepage, stable canonical U
 - Adapt read-only Search Console MCP tools to new verified property, Georgia default, finalized dates, least permissions. No indexing requests via Google API.
 - Independent staff dashboard: funnel, campaign attribution, UTM builder, product/device/locale breakdown, abandoned journeys and failures. Telegram alerts for authorized staff and consented contact flows.
 - Next: technical safety and dependency upgrades; product translations, catalogue and real business data; quote configurator; tracking and staff analytics; verified domain and release.
+
+## Database and deployment
+- Europe Supabase project, separate PostgreSQL database limona. Start with an empty database; no legacy data import needed.
+- Set a dedicated login limona_app with ownership of limona only, no elevated cluster privileges. Set DATABASE_URL in Vercel Production with SSL and the session pooler. Never use the Leline DSN, postgres default database or copy its credentials.
+- LIMONA_DEV_MODE=true permits a static development landing when DATABASE_URL is absent. No persistence in this mode; indexing stays disabled. After credentials are set and verified, set LIMONA_DEV_MODE=false. Production migrations validate the Vercel project, main branch, configured and connected database and role; preview never migrates.
+- Build hook is scripts/vercel_migrate.py, framework django, region fra1, Python 3.12, Git auto-deploy main only. Storage, Stripe and email remain unconfigured until independent integration is set up.

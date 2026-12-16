@@ -3,6 +3,8 @@ import os
 
 for key, value in {
     "SECRET_KEY": "test-only-not-for-production",
+    "DATABASE_URL": "",
+    "LIMONA_DEV_MODE": "true",
     "AWS_STORAGE_BUCKET_NAME": "test-only",
     "AWS_S3_REGION_NAME": "us-east-1",
     "AWS_ACCESS_KEY_ID": "test-only",
