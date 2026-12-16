@@ -195,3 +195,8 @@ LEGACY_ROUTES_ENABLED = env.bool("LEGACY_ROUTES_ENABLED", default=False) and not
 
 # Keep public personal-data intake disabled until credentials are rotated and launch is approved.
 QUOTE_REQUESTS_ENABLED = env.bool("QUOTE_REQUESTS_ENABLED", default=False) and not LIMONA_DEV_MODE
+
+# Aggregate first-party counts, no tracking in development or preview.
+PUBLIC_ANALYTICS_ENABLED = not LIMONA_DEV_MODE and env.bool("PUBLIC_ANALYTICS_ENABLED", default=True) and (
+    not os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV") == "production"
+)

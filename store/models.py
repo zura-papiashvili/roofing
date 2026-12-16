@@ -231,3 +231,16 @@ class CraftsmanSurvey(models.Model):
 class AdminSetupUse(models.Model):
     digest = models.CharField(max_length=64, unique=True)
     used_at = models.DateTimeField(auto_now_add=True)
+
+class DailyPublicEvent(models.Model):
+    day = models.DateField("თარიღი")
+    event = models.CharField("მოქმედება", max_length=20)
+    page = models.CharField("გვერდი", max_length=12)
+    language = models.CharField("ენა", max_length=2)
+    count = models.PositiveBigIntegerField("რაოდენობა", default=0)
+
+    class Meta:
+        ordering = ["-day", "event", "page", "language"]
+        verbose_name = "ვიზიტის სტატისტიკა"
+        verbose_name_plural = "ვიზიტების სტატისტიკა"
+        constraints = [models.UniqueConstraint(fields=("day", "event", "page", "language"), name="limona_daily_public_event_unique")]
