@@ -37,7 +37,7 @@ def main():
     from django.db import connection
     with connection.cursor() as cursor:
         cursor.execute("SELECT current_database(), current_user")
-        if cursor.fetchone() != ("limona", "limona_app"):
+        if cursor.fetchone() != ("limona", "postgres"):
             raise RuntimeError("Connected database or role mismatch; migrations blocked")
     from django.core.management import call_command
     call_command("makemigrations", check=True, dry_run=True)

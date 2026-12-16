@@ -14,8 +14,8 @@ def validate_database_url(value):
         host = parsed.hostname
         user = unquote(parsed.username or "")
         database = unquote(parsed.path.lstrip("/"))
-        pooled = host == POOLER_HOST and user == f"limona_app.{PROJECT_REF}"
-        direct = host == f"db.{PROJECT_REF}.supabase.co" and user == "limona_app"
+        pooled = host == POOLER_HOST and user == f"postgres.{PROJECT_REF}"
+        direct = host == f"db.{PROJECT_REF}.supabase.co" and user == "postgres"
         valid = (parsed.scheme in ("postgres", "postgresql")
                  and database == DATABASE_NAME and parsed.port == 5432
                  and (pooled or direct) and bool(parsed.password))
@@ -24,4 +24,4 @@ def validate_database_url(value):
     if not valid:
         raise ImproperlyConfigured("LIMONA database identity mismatch; connection blocked")
     return {"provider": "supabase", "project": PROJECT_REF,
-            "database_name": DATABASE_NAME, "role": "limona_app"}
+            "database_name": DATABASE_NAME, "role": "postgres"}
