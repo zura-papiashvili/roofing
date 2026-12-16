@@ -1,23 +1,15 @@
-from django.conf import settings
-from django.conf.urls.i18n import i18n_patterns
-from django.conf.urls.static import static
-from django.contrib import admin
-from django.urls import include, path
-from django.views.i18n import set_language
-
+from django.urls import path
 from . import public_seo
+from store.catalogue_admin import catalogue_admin
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
-    path("robots.txt", public_seo.robots_txt, name="robots_txt"),
-    path("sitemap.xml", public_seo.sitemap_xml, name="sitemap"),
-    path("", include("blog.urls")),
-    path("store/", include("store.urls")),
-    path("set-language/", set_language, name="set_language"),
+    path("admin/", catalogue_admin.urls),
+    path("robots.txt", public_seo.robots_txt),
+    path("sitemap.xml", public_seo.sitemap_xml),
 ]
-urlpatterns += i18n_patterns(
-    path("", public_seo.home, name="home"),
-    prefix_default_language=False,
-)
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+for lang, prefix in (("ka", ""), ("ru", "ru/"), ("en", "en/")):
+    urlpatterns += [
+        path(prefix, public_seo.home, {"lang": lang}, name="home_" + lang),
+        path(prefix + "products/", public_seo.catalogue, {"lang": lang}, name="catalogue_" + lang),
+        path(prefix + "products/<slug:slug>/", public_seo.product, {"lang": lang}, name="product_" + lang),
+    ]
