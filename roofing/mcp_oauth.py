@@ -166,7 +166,7 @@ def credentials(request):
     if method=="none":
         if secret or header:
             return None
-    elif (method=="client_secret_basic")!=bool(header) or not hmac.compare_digest(secret,client_secret(client_id)):
+    elif (method=="client_secret_basic")!=bool(header) or not re.fullmatch(r"[0-9a-f]{64}",secret) or not hmac.compare_digest(secret,client_secret(client_id)):
         return None
     return client_id
 
