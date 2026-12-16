@@ -2,7 +2,7 @@ from django.contrib import admin
 from django import forms
 from django.contrib.auth.admin import UserAdmin, GroupAdmin
 from django.contrib.auth.models import User, Group
-from .models import CatalogueCategory, CatalogueProduct, QuoteRequest, Customer, WorkshopVisit, WorkshopOrder
+from .models import CatalogueCategory, CatalogueProduct, QuoteRequest, Customer, WorkshopVisit, WorkshopOrder, CataloguePhoto, PUBLIC_SOURCES
 
 
 class LimonaAdmin(admin.AdminSite):
@@ -12,9 +12,26 @@ class LimonaAdmin(admin.AdminSite):
     site_url = "/"
     index_template = "admin/limona_index.html"
 
+    def get_urls(self):
+        from django.urls import path
+        return [path("cost-calculator/", self.admin_view(self.cost_calculator), name="cost_calculator")] + super().get_urls()
+
+    def cost_calculator(self, request):
+        from django.core.exceptions import PermissionDenied
+        from django.template.response import TemplateResponse
+        from .costing import CostForm, calculate_cost
+        if not request.user.has_perm("store.change_workshoporder"):
+            raise PermissionDenied
+        form = CostForm(request.POST if request.method == "POST" else None)
+        result = calculate_cost(form.cleaned_data) if request.method == "POST" and form.is_valid() else None
+        return TemplateResponse(request, "admin/cost_calculator.html", {
+            **self.each_context(request), "title": "თვითღირებულების კალკულატორი",
+            "form": form, "result": result,
+        })
+
     def index(self, request, extra_context=None):
         from datetime import timedelta
-        from django.db.models import Count, Sum
+        from django.db.models import Count, Sum, Q
         from django.utils import timezone
         from .models import DailyPublicEvent
         context = dict(extra_context or {})
@@ -40,8 +57,24 @@ class LimonaAdmin(admin.AdminSite):
         if request.user.has_perm("store.view_workshopvisit") or request.user.has_perm("store.change_workshopvisit"):
             visits = WorkshopVisit.objects.filter(created_at__date__gte=today-timedelta(days=29),created_at__date__lte=today)
             context["visits"] = {"total":visits.count(),"ordered":visits.filter(ordered=True).count()}
+            labels = dict(WorkshopVisit._meta.get_field("source").choices)
+            context["visit_sources"] = [
+                {"label": labels.get(row["source"], "უცნობი"), "visits": row["visits"], "orders": row["orders"],
+                 "rate": round(100 * row["orders"] / row["visits"], 1) if row["visits"] else 0}
+                for row in visits.order_by().values("source").annotate(visits=Count("id"), orders=Count("id", filter=Q(ordered=True))).order_by("-visits", "source")
+            ]
         if request.user.has_perm("store.view_dailypublicevent"):
-            counts = dict(DailyPublicEvent.objects.filter(day__gte=today-timedelta(days=29),day__lte=today).order_by().values_list("event").annotate(n=Sum("count")))
+            events = DailyPublicEvent.objects.filter(day__gte=today-timedelta(days=29),day__lte=today)
+            counts = dict(events.order_by().values_list("event").annotate(n=Sum("count")))
+            labels = dict(PUBLIC_SOURCES)
+            context["web_sources"] = [
+                {"label": labels.get(row["source"], "უცნობი"), "views": row["views"] or 0,
+                 "calls": row["calls"] or 0, "maps": row["maps"] or 0, "facebook": row["facebook"] or 0}
+                for row in events.order_by().values("source").annotate(
+                    views=Sum("count", filter=Q(event="view")), calls=Sum("count", filter=Q(event="call")),
+                    maps=Sum("count", filter=Q(event="maps_click")), facebook=Sum("count", filter=Q(event="facebook"))
+                ).order_by("-views", "source")
+            ]
             context["analytics"] = [{"label":label,"value":counts.get(key,0)} for key,label in (("view","გვერდის ნახვები"),("call","დარეკვის ღილაკი"),("facebook","Facebook"),("maps_click","რუკაზე გადასვლა"),("quote_click","ფასის მოთხოვნის ღილაკი"),("product_click","პროდუქტზე გადასვლა"),("quote_sent","გაგზავნილი მოთხოვნები"))]
         return super().index(request, extra_context=context)
 
@@ -57,6 +90,40 @@ class CategoryAdmin(admin.ModelAdmin):
     list_display = ("name_ka", "name_ru", "name_en", "active", "position")
     list_editable = ("active", "position")
     search_fields = ("name_ka", "name_ru", "name_en", "slug")
+
+
+class CataloguePhotoForm(forms.ModelForm):
+    upload = forms.FileField(label="ფოტოს ატვირთვა", required=False, widget=forms.ClearableFileInput(attrs={"accept":"image/jpeg,image/png,image/webp"}), help_text="JPG, PNG, WebP; მაქსიმუმ 4 MB. ავტომატურად შემცირდება.")
+
+    class Meta:
+        model = CataloguePhoto
+        fields = ("position", "alt_ka", "alt_ru", "alt_en")
+
+    def clean_upload(self):
+        upload = self.cleaned_data.get("upload")
+        if upload:
+            from .photo_upload import prepare_photo
+            return prepare_photo(upload)
+        if not self.instance.pk:
+            raise forms.ValidationError("ატვირთეთ ფოტო.")
+        return None
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        if self.cleaned_data.get("upload"):
+            obj.photo_data = self.cleaned_data["upload"]
+        if commit:
+            obj.save()
+            self.save_m2m()
+        return obj
+
+
+class CataloguePhotoInline(admin.StackedInline):
+    model = CataloguePhoto
+    form = CataloguePhotoForm
+    fields = ("upload", "position", "alt_ka", "alt_ru", "alt_en")
+    extra = 0
+    max_num = 12
 
 
 class DimensionLimitsWidget(forms.MultiWidget):
@@ -132,6 +199,7 @@ class ProductAdminForm(forms.ModelForm):
 
 @admin.register(CatalogueProduct, site=catalogue_admin)
 class ProductAdmin(admin.ModelAdmin):
+    inlines = (CataloguePhotoInline,)
     form = ProductAdminForm
     list_display = ("name_ka", "category", "price", "published", "featured", "position")
     list_editable = ("featured", "position")
@@ -264,8 +332,8 @@ from .models import DailyPublicEvent
 
 @admin.register(DailyPublicEvent, site=catalogue_admin)
 class DailyPublicEventAdmin(admin.ModelAdmin):
-    list_display = ("day", "event", "page", "language", "count")
-    list_filter = ("event", "page", "language", "day")
+    list_display = ("day", "source", "event", "page", "language", "count")
+    list_filter = ("source", "event", "page", "language", "day")
     date_hierarchy = "day"
     readonly_fields = list_display
     actions = None
