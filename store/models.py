@@ -223,3 +223,8 @@ class CraftsmanSurvey(models.Model):
 
     def __str__(self):
         return self.label
+
+
+class AdminSetupUse(models.Model):
+    digest = models.CharField(max_length=64, unique=True)
+    used_at = models.DateTimeField(auto_now_add=True)
