@@ -2,20 +2,22 @@
 import json
 from datetime import timedelta
 from django.db import DatabaseError
+from django.core.exceptions import ValidationError
 from django.db.models import Count, Sum
 from django.http import HttpResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from store.models import CraftsmanSurvey, CatalogueProduct, DailyPublicEvent, WorkshopVisit
+from store.models import CraftsmanSurvey, CatalogueProduct, DailyPublicEvent, WorkshopVisit, CatalogueCategory, QuoteRequest, Customer
 from .craftsman_survey import draft_summary
 from .mcp_oauth import authenticated, origin, reply
+from .mcp_write import SPECS, WRITE_NAMES, invoke_write
 
 VERSIONS=("2025-03-26","2025-06-18","2025-11-25")
-def tool(name, description, properties=None, required=None):
+def tool(name, description, properties=None, required=None, write=False):
     return {"name":name,"description":description,"inputSchema":{"type":"object","properties":properties or {},
         "required":required or [],"additionalProperties":False},
-        "annotations":{"readOnlyHint":True,"destructiveHint":False,"idempotentHint":True,"openWorldHint":False},
-        "securitySchemes":[{"type":"oauth2","scopes":["mcp:read"]}]}
+        "annotations":{"readOnlyHint":not write,"destructiveHint":write,"idempotentHint":not write,"openWorldHint":False},
+        "securitySchemes":[{"type":"oauth2","scopes":["mcp:read","mcp:write"] if write else ["mcp:read"]}]}
 
 TOOLS=[
     tool("list_craftsman_surveys","List private LIMONA craftsman questionnaires and submission progress."),
@@ -23,7 +25,11 @@ TOOLS=[
     tool("list_products","List catalogue products, publication status, prices and specifications; includes unpublished drafts.",{"offset":{"type":"integer","minimum":0,"maximum":100000},"limit":{"type":"integer","minimum":1,"maximum":100}}),
     tool("get_analytics","Aggregate public page and interaction counts. Counts are not unique visitors.",{"days":{"type":"integer","minimum":1,"maximum":90}}),
     tool("get_workshop_visits","Aggregate manually recorded workshop visits and orders by reported source.",{"days":{"type":"integer","minimum":1,"maximum":90}}),
+    tool("list_categories","List catalogue categories.",{"limit":{"type":"integer","minimum":1,"maximum":100}}),
+    tool("list_quotes","List private customer requests and status, newest first.",{"limit":{"type":"integer","minimum":1,"maximum":100},"status":{"type":"string","enum":["new","contacted","quoted","accepted","closed"]}}),
+    tool("list_customers","List CRM customers with their contact data.",{"limit":{"type":"integer","minimum":1,"maximum":100}}),
 ]
+TOOLS += [tool(name,description,props,required,write=True) for name,description,props,required in SPECS]
 def integer(args,key,default,min_value,max_value):
     value=args.get(key,default)
     if type(value) is not int or not min_value<=value<=max_value:
@@ -49,6 +55,20 @@ def invoke(name,args):
         limit=integer(args,"limit",50,1,100)
         qs=CatalogueProduct.objects.order_by("position","id")
         return {"total":qs.count(),"offset":offset,"products":list(qs.values("id","slug","name_ka","name_en","name_ru","category__name_ka","published","price","price_per_meter","price_per_piece","material","dimensions","thickness","colors","profile","dimension_limits")[offset:offset+limit])}
+    if name=="list_categories":
+        limit=integer(args,"limit",50,1,100)
+        return {"categories":list(CatalogueCategory.objects.values("id","slug","name_ka","name_ru","name_en","active","position")[:limit])}
+    if name=="list_quotes":
+        limit=integer(args,"limit",50,1,100)
+        qs=QuoteRequest.objects.all()
+        if "status" in args:
+            if args["status"] not in QuoteRequest.Status.values:
+                raise ValueError("Invalid status")
+            qs=qs.filter(status=args["status"])
+        return {"quotes":list(qs.values("id","customer_id","customer_name","phone","product_name","dimensions","quantity","details","status","quoted_price","follow_up","staff_note","created_at")[:limit])}
+    if name=="list_customers":
+        limit=integer(args,"limit",50,1,100)
+        return {"customers":list(Customer.objects.values("id","name","phone","created_at")[:limit])}
     days=integer(args,"days",30,1,90)
     today=timezone.localdate()
     start=today-timedelta(days=days-1)
@@ -65,9 +85,10 @@ def rpc_error(id,code,message,status=200):
 def mcp(request):
     if request.headers.get("Origin") not in (None,origin(),"https://chatgpt.com"):
         return reply({"error":"forbidden_origin"},403)
-    if not authenticated(request):
+    grant=authenticated(request)
+    if not grant:
         response=reply({"error":"unauthorized"},401)
-        response["WWW-Authenticate"]='Bearer resource_metadata="'+origin()+'/.well-known/oauth-protected-resource/mcp", scope="mcp:read"'
+        response["WWW-Authenticate"]='Bearer resource_metadata="'+origin()+'/.well-known/oauth-protected-resource/mcp", scope="mcp:read mcp:write"'
         return response
     if request.method!="POST":
         return HttpResponse(status=405,headers={"Allow":"POST","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow"})
@@ -91,17 +112,26 @@ def mcp(request):
     if method=="initialize":
         version=params.get("protocolVersion")
         result={"protocolVersion":version if version in VERSIONS else VERSIONS[-1],
-            "capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"limona","version":"1.0.0"}}
+            "capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"limona","version":"1.1.0"}}
     elif method=="ping":
         result={}
     elif method=="tools/list":
         result={"tools":TOOLS}
     elif method=="tools/call":
         try:
-            data=invoke(params.get("name"),params.get("arguments",{}))
+            name=params.get("name")
+            args=params.get("arguments",{})
+            if not isinstance(name,str):
+                raise ValueError("Invalid tool")
+            if name in WRITE_NAMES:
+                if "mcp:write" not in grant.scopes.split():
+                    return reply({"error":"insufficient_scope"},403)
+                data=invoke_write(name,args,grant)
+            else:
+                data=invoke(name,args)
             from django.core.serializers.json import DjangoJSONEncoder
             result={"content":[{"type":"text","text":json.dumps(data,cls=DjangoJSONEncoder,ensure_ascii=False)}]}
-        except (ValueError,TypeError):
+        except (ValueError,TypeError,ValidationError):
             result={"isError":True,"content":[{"type":"text","text":"Invalid tool or arguments; survey may not exist."}]}
         except DatabaseError:
             result={"isError":True,"content":[{"type":"text","text":"Database temporarily unavailable."}]}

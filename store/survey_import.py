@@ -1,5 +1,6 @@
 """Create reviewable catalogue drafts from explicitly selected survey answers."""
 from django.db import transaction
+from decimal import Decimal, InvalidOperation
 from .models import CatalogueCategory, CatalogueProduct
 
 CATEGORIES = (
@@ -31,7 +32,7 @@ ITEMS = {
 }
 
 @transaction.atomic
-def import_survey_drafts(survey):
+def import_survey_drafts(survey, copy_prices=False):
     """Never overwrite products, publish drafts or infer pricing units/specs."""
     if not survey.submitted_at:
         return 0, 0
@@ -50,11 +51,23 @@ def import_survey_drafts(survey):
         category, _ = CatalogueCategory.objects.get_or_create(
             slug=slug, defaults={"name_ka": cat_ka, "name_ru": cat_ru, "name_en": cat_en, "position": category_index}
         )
+        prices = {}
+        if copy_prices:
+            for unit in ("meter","piece"):
+                raw = entry.get(unit,"")
+                if raw in ("",None):
+                    continue
+                try:
+                    value = Decimal(str(raw))
+                    if value.is_finite() and 0 <= value <= Decimal("99999999.99") and value.as_tuple().exponent >= -2:
+                        prices["price_per_"+unit] = value
+                except (InvalidOperation,ValueError):
+                    continue
         _, added = CatalogueProduct.objects.get_or_create(
             slug=product_slug,
             defaults={"category": category, "name_ka": ka, "name_ru": ru, "name_en": en,
                       "description_ka": "", "description_ru": "", "description_en": "",
-                      "published": False, "featured": False, "position": created},
+                      "published": False, "featured": False, "position": created, **prices},
         )
         if added:
             created += 1
