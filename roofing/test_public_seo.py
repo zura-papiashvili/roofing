@@ -81,3 +81,29 @@ class PublicSeoTests(TestCase):
         self.assertEqual(send({**payload,"phone":"123"}).status_code, 400)
         self.assertEqual(DailyPublicEvent.objects.get().count, 2)
         self.assertEqual(self.client.get(path).status_code, 405)
+
+    def test_workshop_visit_cta_and_unit_prices(self):
+        from decimal import Decimal
+        from .public_seo import MAPS_URL
+        product = CatalogueProduct.objects.get(slug="visible")
+        product.price_per_meter = Decimal("12.50")
+        product.price_per_piece = Decimal("5.00")
+        product.save()
+        for prefix, heading in (("/", "ეწვიეთ ჩვენს საწარმოს"), ("/ru/", "Посетите наше производство"), ("/en/", "Visit our workshop")):
+            response = self.client.get(prefix)
+            self.assertContains(response, heading)
+            self.assertContains(response, MAPS_URL.replace("&", "&amp;"))
+            self.assertContains(response, "mobile-contact")
+        detail = self.client.get("/en/products/visible/")
+        self.assertContains(detail, "₾ / m")
+        self.assertContains(detail, "₾ / piece")
+
+    def test_manual_workshop_visit(self):
+        from store.models import WorkshopVisit
+        self.client.force_login(get_user_model().objects.create_user("visitor_staff", is_staff=True))
+        self.assertEqual(self.client.get("/admin/store/workshopvisit/add/").status_code,403)
+        self.client.force_login(get_user_model().objects.create_superuser("workshop_manager",password="test"))
+        response = self.client.post("/admin/store/workshopvisit/add/", {"source":"google","ordered":"on","_save":"1"})
+        self.assertEqual(response.status_code,302)
+        self.assertEqual(WorkshopVisit.objects.filter(source="google",ordered=True).count(),1)
+        self.assertEqual(self.client.get("/admin/").context["visits"],{"total":1,"ordered":1})
