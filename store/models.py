@@ -122,6 +122,9 @@ class CatalogueCategory(models.Model):
     name_ka = models.CharField("სახელი (KA)", max_length=160)
     name_ru = models.CharField("სახელი (RU)", max_length=160)
     name_en = models.CharField("სახელი (EN)", max_length=160)
+    description_ka = models.TextField("აღწერა (KA)", blank=True)
+    description_ru = models.TextField("აღწერა (RU)", blank=True)
+    description_en = models.TextField("აღწერა (EN)", blank=True)
     position = models.PositiveIntegerField("რიგი", default=0)
     active = models.BooleanField("აქტიური", default=True)
 
@@ -261,18 +264,22 @@ class AdminSetupUse(models.Model):
     digest = models.CharField(max_length=64, unique=True)
     used_at = models.DateTimeField(auto_now_add=True)
 
+PUBLIC_SOURCES = (("unknown","უცნობი / ძველი მონაცემები"),("direct","პირდაპირი"),("google","Google"),("google_ads","Google Ads"),("facebook","Facebook"),("meta_ads","Meta Ads"),("instagram","Instagram"),("bing","Bing"),("referral","სხვა საიტი"),("other","სხვა კამპანია"))
+
+
 class DailyPublicEvent(models.Model):
     day = models.DateField("თარიღი")
     event = models.CharField("მოქმედება", max_length=20)
     page = models.CharField("გვერდი", max_length=12)
     language = models.CharField("ენა", max_length=2)
+    source = models.CharField("წყარო", max_length=16, choices=PUBLIC_SOURCES, default="unknown")
     count = models.PositiveBigIntegerField("რაოდენობა", default=0)
 
     class Meta:
         ordering = ["-day", "event", "page", "language"]
         verbose_name = "ვიზიტის სტატისტიკა"
         verbose_name_plural = "ვიზიტების სტატისტიკა"
-        constraints = [models.UniqueConstraint(fields=("day", "event", "page", "language"), name="limona_daily_public_event_unique")]
+        constraints = [models.UniqueConstraint(fields=("day", "event", "page", "language", "source"), name="limona_daily_event_source_unique")]
 
 
 class WorkshopVisit(models.Model):
@@ -361,3 +368,20 @@ class WorkshopOrder(models.Model):
     @property
     def gross_margin(self):
         return None if self.total is None or self.cost is None else self.total - self.cost
+
+
+class CataloguePhoto(models.Model):
+    product = models.ForeignKey(CatalogueProduct, on_delete=models.CASCADE, related_name="gallery", verbose_name="პროდუქტი")
+    photo_data = models.BinaryField(editable=False, default=bytes)
+    position = models.PositiveIntegerField("რიგი", default=0)
+    alt_ka = models.CharField("აღწერა (KA)", max_length=160, blank=True)
+    alt_ru = models.CharField("აღწერა (RU)", max_length=160, blank=True)
+    alt_en = models.CharField("აღწერა (EN)", max_length=160, blank=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+        verbose_name = "პროდუქტის დამატებითი ფოტო"
+        verbose_name_plural = "პროდუქტის დამატებითი ფოტოები"
+
+    def __str__(self):
+        return f"#{self.pk or 'new'}"
