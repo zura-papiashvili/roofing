@@ -111,6 +111,6 @@ def survey(request, token):
             return redirect(reverse("craftsman_survey", kwargs={"token":token}))
     response = render(request, "public/craftsman_survey.html", {"form":form, "groups":form.grouped_rows(), "extra":[form[k] for k in EXTRA], "submitted":invitation.submitted_at is not None, "message":message})
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
-    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Referrer-Policy"] = "same-origin"
     response.headers["Content-Language"] = "ka"
     return response

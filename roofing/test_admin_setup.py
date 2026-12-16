@@ -19,7 +19,11 @@ class AdminSetupTests(TestCase):
 
     def test_create_and_consume(self):
         self.assertEqual(self.client.get(self.url).status_code,200)
-        self.assertEqual(self.client.post(self.url,{**self.data,"token":"bad"}).status_code,404)
+        self.assertEqual(self.client.get(self.url).headers['Referrer-Policy'], 'same-origin')
+        self.assertContains(self.client.get(self.url), 'name="referrer" content="same-origin"')
+        self.assertContains(self.client.post(self.url,{**self.data,"token":"bad"}),"უსაფრთხოების კოდი არასწორია")
+        self.assertContains(self.client.get(self.url), 'name="token"')
+        self.assertContains(self.client.post(self.url,{**self.data,"token":""}),"უსაფრთხოების კოდი არასწორია")
         self.assertEqual(self.client.post(self.url,{**self.data,"confirm":"wrong"}).status_code,200)
         self.assertFalse(get_user_model().objects.filter(username="admin").exists())
         self.assertContains(self.client.post(self.url,self.data),"პაროლი დაყენებულია")

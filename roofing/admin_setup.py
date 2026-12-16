@@ -25,7 +25,7 @@ def configuration():
     return digest
 
 class SetupForm(forms.Form):
-    token = forms.CharField(max_length=128, widget=forms.HiddenInput)
+    token = forms.CharField(label="ერთჯერადი უსაფრთხოების კოდი", max_length=128, widget=forms.PasswordInput(attrs={"autocomplete":"off","spellcheck":"false","autocapitalize":"none"}), error_messages={"required":"ჩასვით ერთჯერადი უსაფრთხოების კოდი."})
     password = forms.CharField(label="ახალი პაროლი", min_length=8, max_length=128, strip=False, widget=forms.PasswordInput(attrs={"autocomplete":"new-password"}))
     confirm = forms.CharField(label="გაიმეორეთ პაროლი", max_length=128, strip=False, widget=forms.PasswordInput(attrs={"autocomplete":"new-password"}))
 
@@ -51,10 +51,10 @@ def setup(request):
     error, success = "", False
     if request.method == "POST":
         # Authenticate the enrollment capability before checking password fields.
-        token = request.POST.get("token", "")
+        token = request.POST.get("token", "").strip()
         if len(token) > 128 or not hmac.compare_digest(hashlib.sha256(token.encode()).hexdigest(), digest):
-            raise Http404
-        if form.is_valid():
+            error = "უსაფრთხოების კოდი არასწორია. დააკოპირეთ სრული კოდი და სცადეთ თავიდან."
+        elif form.is_valid():
             try:
                 with transaction.atomic():
                     AdminSetupUse.objects.create(digest=digest)
@@ -75,5 +75,5 @@ def setup(request):
                 success = True
     response = render(request, "public/admin_setup.html", {"form":form,"error":error,"success":success})
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
-    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Referrer-Policy"] = "same-origin"
     return response
