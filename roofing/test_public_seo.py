@@ -116,3 +116,19 @@ class PublicSeoTests(TestCase):
             self.assertContains(response, 'hreflang="ka" href="https://limona.ge/"')
         self.assertContains(self.client.get("/robots.txt", HTTP_HOST="limona.ge"), "Sitemap: https://limona.ge/sitemap.xml")
         self.assertContains(self.client.get("/sitemap.xml", HTTP_HOST="limona.ge"), "<loc>https://limona.ge/</loc>")
+
+
+    def test_localized_market_copy_and_estimate(self):
+        from decimal import Decimal
+        for prefix, heading, faq in (("/", "50-წლიანი გამოცდილება", "ხშირად დასმული კითხვები"), ("/ru/", "50 лет опыта", "Частые вопросы"), ("/en/", "50 years of experience", "Frequently asked questions")):
+            response = self.client.get(prefix)
+            self.assertContains(response, heading)
+            self.assertContains(response, faq)
+            self.assertNotContains(response, "unit-estimate")
+        self.assertNotContains(self.client.get("/en/products/visible/"), 'id="unit-estimate"')
+        CatalogueProduct.objects.filter(slug="visible").update(price_per_meter=Decimal("12.50"))
+        for prefix in ("/", "/ru/", "/en/"):
+            detail = self.client.get(prefix+"products/visible/")
+            self.assertContains(detail, 'id="unit-estimate"')
+            self.assertContains(detail, 'data-price="12.50"')
+            self.assertNotContains(detail, 'value="piece"')
