@@ -22,6 +22,6 @@ First increment: Georgian default homepage, Russian homepage, stable canonical U
 
 ## Database and deployment
 - Europe Supabase project, separate PostgreSQL database limona. Start with an empty database; no legacy data import needed.
-- Set a dedicated login limona_app with ownership of limona only, no elevated cluster privileges. Set DATABASE_URL in Vercel Production with SSL and the session pooler. Never use the Leline DSN, postgres default database or copy its credentials.
+- As requested, use the existing Europe Supabase postgres login, like Leline. Set DATABASE_URL in Vercel Production with SSL and the session pooler, selecting the limona database (not leline or postgres). The shared postgres role is privileged across databases; application guards reduce accidental cross-database connections but do not provide database-level role isolation. Keep credentials server-side.
 - LIMONA_DEV_MODE=true permits a static development landing when DATABASE_URL is absent. No persistence in this mode; indexing stays disabled. After credentials are set and verified, set LIMONA_DEV_MODE=false. Production migrations validate the Vercel project, main branch, configured and connected database and role; preview never migrates.
 - Build hook is scripts/vercel_migrate.py, framework django, region fra1, Python 3.12, Git auto-deploy main only. Storage, Stripe and email remain unconfigured until independent integration is set up.
