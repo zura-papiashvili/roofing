@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django import forms
 from django.contrib.auth.admin import UserAdmin, GroupAdmin
 from django.contrib.auth.models import User, Group
 from .models import CatalogueCategory, CatalogueProduct, QuoteRequest, Customer
@@ -23,8 +24,59 @@ class CategoryAdmin(admin.ModelAdmin):
     search_fields = ("name_ka", "name_ru", "name_en", "slug")
 
 
+class DimensionLimitsWidget(forms.MultiWidget):
+    keys = ("a", "b", "c", "length")
+
+    def __init__(self, attrs=None):
+        widgets = []
+        for key in self.keys:
+            label = "სიგრძე" if key == "length" else key.upper()
+            for bound in ("მინ.", "მაქს."):
+                widgets.append(forms.NumberInput(attrs={
+                    "min": 1, "max": 100000, "step": 1,
+                    "placeholder": label + " " + bound,
+                    "aria-label": label + " " + bound,
+                    "style": "width:100px;margin:4px",
+                }))
+        super().__init__(widgets, attrs)
+
+    def decompress(self, value):
+        value = value if isinstance(value, dict) else {}
+        return [part for key in self.keys for part in value.get(key, [None, None])]
+
+
+class DimensionLimitsField(forms.MultiValueField):
+    def __init__(self, **kwargs):
+        super().__init__(
+            fields=[forms.IntegerField(required=False, min_value=1, max_value=100000) for _ in range(8)],
+            require_all_fields=False, required=False, widget=DimensionLimitsWidget(),
+            **kwargs,
+        )
+
+    def compress(self, values):
+        if not values:
+            return {}
+        result = {}
+        for index, key in enumerate(DimensionLimitsWidget.keys):
+            low, high = values[index * 2:index * 2 + 2]
+            if low is None and high is None:
+                continue
+            if low is None or high is None or low > high:
+                raise forms.ValidationError("თითოეული დიაპაზონის ორივე ზღვარი სწორად მიუთითეთ.")
+            result[key] = [low, high]
+        return result
+
+
+class ProductAdminForm(forms.ModelForm):
+    dimension_limits = DimensionLimitsField(label="ზომების დიაპაზონი (მმ)")
+    class Meta:
+        model = CatalogueProduct
+        fields = "__all__"
+
+
 @admin.register(CatalogueProduct, site=catalogue_admin)
 class ProductAdmin(admin.ModelAdmin):
+    form = ProductAdminForm
     list_display = ("name_ka", "category", "price", "published", "featured", "position")
     list_editable = ("featured", "position")
     search_fields = ("name_ka", "name_ru", "name_en", "slug")
@@ -35,7 +87,7 @@ class ProductAdmin(admin.ModelAdmin):
         ("ქართული", {"fields": ("name_ka", "description_ka")}),
         ("Русский", {"fields": ("name_ru", "description_ru")}),
         ("English", {"fields": ("name_en", "description_en")}),
-        ("ზომების კონფიგურატორი", {"fields": ("profile", "dimension_limits"), "description": 'აირჩიეთ ფორმა. სურვილისამებრ მიუთითეთ დიაპაზონები JSON ფორმატით, მაგ. {"a": [20, 300], "length": [500, 3000]}. ყველა ზომა მილიმეტრებშია. ცარიელი დიაპაზონი არ ნიშნავს წარმოების გარანტიას.'}),
+        ("ზომების კონფიგურატორი", {"fields": ("profile", "dimension_limits"), "description": 'აირჩიეთ ფორმა. შესაბამისი ზომების მინიმუმი და მაქსიმუმი მიუთითეთ მილიმეტრებში. ორივე ველი შეიძლება ცარიელი დატოვოთ. ცარიელი დიაპაზონი არ ნიშნავს წარმოების გარანტიას.'}),
         ("ტექნიკური მონაცემები", {"fields": ("material", "dimensions", "thickness", "colors", "image_url", "updated_at")}),
     )
 
