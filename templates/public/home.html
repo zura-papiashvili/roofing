@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="{{ language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ copy.title }}</title>
+  <meta name="description" content="{{ copy.description }}">
+  <link rel="canonical" href="{{ canonical }}">
+  {% if indexable %}
+  <link rel="alternate" hreflang="ka" href="{{ ka_url }}">
+  <link rel="alternate" hreflang="ru" href="{{ ru_url }}">
+  <link rel="alternate" hreflang="x-default" href="{{ ka_url }}">
+  {% else %}<meta name="robots" content="noindex,follow">{% endif %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="LIMONA">
+  <meta property="og:title" content="{{ copy.title }}">
+  <meta property="og:description" content="{{ copy.description }}">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:locale" content="{% if language == 'ru' %}ru_RU{% else %}ka_GE{% endif %}">
+  <style>
+    *{box-sizing:border-box}body{margin:0;font:16px/1.65 system-ui,sans-serif;color:#20262b;background:#f6f7f8}
+    .wrap{max-width:1100px;margin:auto;padding:0 24px}header{background:#20262b;color:white}
+    header .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding-block:18px}
+    header a{color:inherit;text-decoration:none}header nav{display:flex;gap:15px}nav [aria-current]{border-bottom:2px solid #e2df49}
+    .brand{font-weight:750;letter-spacing:.03em;color:#e2df49}.hero{padding:80px 0;background:#2e363d;color:white}
+    h1{font-size:clamp(30px,5vw,56px);line-height:1.25;max-width:760px;margin:0 0 20px}
+    p{max-width:650px}.cta{display:inline-block;margin-top:16px;padding:14px 22px;background:#e2df49;color:#20262b;border-radius:5px;text-decoration:none;font-weight:700}
+    section.info{padding:48px 0}footer{border-top:1px solid #d7dbde;padding:20px 0;color:#5c646b}
+    a:focus-visible{outline:3px solid #a7a421;outline-offset:4px}
+  </style>
+</head>
+<body>
+  <header><div class="wrap">
+    <a class="brand" href="{% if language == 'ru' %}/ru/{% else %}/{% endif %}">LIMONA <span lang="{{ language }}">· {{ copy.brand }}</span></a>
+    <nav aria-label="{{ copy.nav_label }}">
+      <a href="/" lang="ka" hreflang="ka"{% if language == 'ka' %} aria-current="page"{% endif %}>ქართული</a>
+      <a href="/ru/" lang="ru" hreflang="ru"{% if language == 'ru' %} aria-current="page"{% endif %}>Русский</a>
+    </nav>
+  </div></header>
+  <main>
+    <section class="hero"><div class="wrap">
+      <h1>{{ copy.heading }}</h1><p>{{ copy.intro }}</p>
+      <a class="cta" href="{{ facebook_url }}" rel="noopener">{{ copy.contact }}</a>
+    </div></section>
+    <section class="info"><div class="wrap"><h2>{{ copy.section }}</h2><p>{{ copy.details }}</p></div></section>
+  </main>
+  <footer><div class="wrap">LIMONA · {{ copy.brand }} · {% now "Y" %}</div></footer>
+</body>
+</html>

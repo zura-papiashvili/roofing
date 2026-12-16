@@ -1,18 +1,12 @@
-"""
-WSGI config for roofing project.
-
-It exposes the WSGI callable as a module-level variable named ``application``.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/5.1/howto/deployment/wsgi/
-"""
-
+"""WSGI entry point. Vercel preview runs against isolated settings."""
 import os
-
 from django.core.wsgi import get_wsgi_application
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "roofing.settings")
-
+if os.environ.get("VERCEL_ENV") == "preview" or (
+    os.environ.get("VERCEL") and os.environ.get("VERCEL_ENV") != "production"
+):
+    os.environ["DJANGO_SETTINGS_MODULE"] = "roofing.settings_preview"
+else:
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "roofing.settings")
 application = get_wsgi_application()
-
 app = application
