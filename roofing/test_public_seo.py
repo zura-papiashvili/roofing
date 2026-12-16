@@ -53,3 +53,31 @@ class PublicSeoTests(TestCase):
         self.assertEqual(self.client.get("/admin/store/catalogueproduct/").status_code, 200)
         for path in ("/store/", "/store/checkout/", "/legacy/", "/restricted/"):
             self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_empty_catalogue_not_indexed(self):
+        CatalogueProduct.objects.update(published=False)
+        self.assertEqual(self.client.get("/products/").headers["X-Robots-Tag"], "noindex, follow")
+        self.assertNotContains(self.client.get("/sitemap.xml"), "/products/")
+        self.assertContains(self.client.get("/"), 'https://schema.org/LocalBusiness')
+        self.assertContains(self.client.get("/robots.txt"), "Disallow: /survey/")
+
+    @override_settings(PUBLIC_ANALYTICS_ENABLED=True)
+    def test_aggregate_analytics(self):
+        from urllib.parse import urlencode
+        from store.models import DailyPublicEvent
+        from django.test import Client
+        client = Client(enforce_csrf_checks=True)
+        self.assertContains(client.get("/en/"), "limona-analytics")
+        payload = {"event":"call", "page":"home", "lang":"en"}
+        path = "/analytics/event/"
+        self.assertEqual(client.post(path, urlencode(payload), content_type="application/x-www-form-urlencoded").status_code, 403)
+        payload["csrfmiddlewaretoken"] = client.cookies["csrftoken"].value
+        def send(data, **headers):
+            return client.post(path, urlencode(data), content_type="application/x-www-form-urlencoded", **headers)
+        self.assertEqual(send(payload).status_code, 204)
+        self.assertEqual(send(payload).status_code, 204)
+        self.assertEqual(send(payload, HTTP_DNT="1").status_code, 204)
+        self.assertEqual(send({**payload,"event":"arbitrary"}).status_code, 400)
+        self.assertEqual(send({**payload,"phone":"123"}).status_code, 400)
+        self.assertEqual(DailyPublicEvent.objects.get().count, 2)
+        self.assertEqual(self.client.get(path).status_code, 405)
