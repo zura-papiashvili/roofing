@@ -51,6 +51,9 @@ class CraftsmanSurveyTests(TestCase):
         self.assertEqual(CatalogueProduct.objects.count(), 2)
         ridge = CatalogueProduct.objects.get(slug="ridge")
         self.assertEqual(ridge.name_en, "Roof ridge flashing")
+        self.assertTrue(all((ridge.description_ka, ridge.description_ru, ridge.description_en)))
+        self.assertIsNone(ridge.price_per_meter)
+        self.assertIsNone(ridge.price_per_piece)
         self.assertFalse(ridge.published)
         self.assertIsNone(ridge.price)
         ridge.name_en = "Reviewed title"
