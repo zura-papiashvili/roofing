@@ -108,7 +108,7 @@ class McpTests(TestCase):
         self.assertEqual(self.rpc("tools/list",token=access).status_code,401)
 
 
-    @override_settings(ALLOWED_HOSTS=["limona.ge"],CSRF_TRUSTED_ORIGINS=["https://limona.ge"])
+    @override_settings(ALLOWED_HOSTS=["limona.ge","testserver"],CSRF_TRUSTED_ORIGINS=["https://limona.ge"])
     def test_browser_consent_csrf(self):
         cid=self.register()["client_id"]
         fields={"client_id":cid,"redirect_uri":self.uri,"response_type":"code","state":"state","scope":"mcp:read","code_challenge":self.challenge,"code_challenge_method":"S256","resource":self.resource}
