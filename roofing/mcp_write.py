@@ -55,7 +55,10 @@ def get_locked(model,pk):
 
 def save(obj,fields):
     for key,value in fields.items(): setattr(obj,key,value)
-    obj.full_clean()
+    exclude = []
+    if isinstance(obj,CatalogueProduct) and not obj.published:
+        exclude = [key for key in ("description_ka","description_en","description_ru") if not getattr(obj,key)]
+    obj.full_clean(exclude=exclude)
     obj.save()
     return obj
 
