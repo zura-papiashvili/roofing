@@ -275,6 +275,35 @@ MARKET_COPY = {
 for lang, market_copy in MARKET_COPY.items():
     COPY[lang].update(market_copy)
 
+ESTIMATE_COPY = {
+  "ka": {
+    "estimate_title": "სავარაუდო ღირებულება",
+    "estimate_quantity": "რაოდენობა",
+    "estimate_unit": "საზომი ერთეული",
+    "estimate_total": "სავარაუდო ჯამი",
+    "estimate_note": "ეს არის მხოლოდ მითითებული ერთეულის ფასის მიხედვით გამოთვლილი თანხა. საბოლოო ფასზე შეთანხმდით საწარმოსთან.",
+    "estimate_invalid": "მიუთითეთ დადებითი რაოდენობა."
+  },
+  "ru": {
+    "estimate_title": "Ориентировочная стоимость",
+    "estimate_quantity": "Количество",
+    "estimate_unit": "Единица измерения",
+    "estimate_total": "Ориентировочная сумма",
+    "estimate_note": "Расчёт только по указанной цене за единицу. Окончательную стоимость согласуйте с производителем.",
+    "estimate_invalid": "Укажите положительное количество."
+  },
+  "en": {
+    "estimate_title": "Estimated cost",
+    "estimate_quantity": "Quantity",
+    "estimate_unit": "Unit",
+    "estimate_total": "Estimated total",
+    "estimate_note": "This is an estimate using the listed unit price only. Confirm the final price with the workshop.",
+    "estimate_invalid": "Enter a positive quantity."
+  }
+}
+for lang, estimate_copy in ESTIMATE_COPY.items():
+    COPY[lang].update(estimate_copy)
+
 from urllib.parse import urlencode
 MAPS_URL = "https://www.google.com/maps/search/?" + urlencode({"api":1,"query":"თბილისი, გურამიშვილის 188 ე, საქართველო"})
 
