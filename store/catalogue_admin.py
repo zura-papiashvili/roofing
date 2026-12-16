@@ -10,6 +10,33 @@ class LimonaAdmin(admin.AdminSite):
     site_title = "LIMONA Admin"
     index_title = "პროდუქციის მართვა"
     site_url = "/"
+    index_template = "admin/limona_index.html"
+
+    def index(self, request, extra_context=None):
+        from datetime import timedelta
+        from django.db.models import Count, Sum
+        from django.utils import timezone
+        from .models import DailyPublicEvent
+        context = dict(extra_context or {})
+        today = timezone.localdate()
+        if request.user.has_perm("store.view_quoterequest") or request.user.has_perm("store.change_quoterequest"):
+            qs = QuoteRequest.objects.all()
+            counts = dict(qs.order_by().values_list("status").annotate(n=Count("id")))
+            total = sum(counts.values())
+            context["crm"] = {
+                "kpis": [
+                    {"label":"სულ მოთხოვნები","value":total},
+                    {"label":"ახალი","value":counts.get("new",0)},
+                    {"label":"დასაკავშირებელი (დღეს და ვადაგადაცილებული)","value":qs.filter(follow_up__lte=today).exclude(status__in=["accepted","closed"]).count()},
+                    {"label":"მიღებული","value":counts.get("accepted",0)},
+                ],
+                "statuses":[{"label":label,"count":counts.get(key,0),"percent":round(100*counts.get(key,0)/total) if total else 0} for key,label in QuoteRequest.Status.choices],
+            }
+        if request.user.has_perm("store.view_dailypublicevent"):
+            counts = dict(DailyPublicEvent.objects.filter(day__gte=today-timedelta(days=29),day__lte=today).order_by().values_list("event").annotate(n=Sum("count")))
+            context["analytics"] = [{"label":label,"value":counts.get(key,0)} for key,label in (("view","გვერდის ნახვები"),("call","დარეკვის ღილაკი"),("facebook","Facebook"),("quote_click","ფასის მოთხოვნის ღილაკი"),("product_click","პროდუქტზე გადასვლა"),("quote_sent","გაგზავნილი მოთხოვნები"))]
+        return super().index(request, extra_context=context)
+
 
 
 catalogue_admin = LimonaAdmin(name="limona_admin")
@@ -68,6 +95,27 @@ class DimensionLimitsField(forms.MultiValueField):
 
 
 class ProductAdminForm(forms.ModelForm):
+    upload_photo = forms.FileField(label="ფოტოს ატვირთვა", required=False, widget=forms.ClearableFileInput(attrs={"accept":"image/jpeg,image/png,image/webp"}), help_text="JPG, PNG, WebP; მაქსიმუმ 8 MB. ფოტო ავტომატურად შემცირდება.")
+    remove_photo = forms.BooleanField(label="ატვირთული ფოტოს წაშლა", required=False)
+
+    def clean_upload_photo(self):
+        upload = self.cleaned_data.get("upload_photo")
+        if upload:
+            from .photo_upload import prepare_photo
+            return prepare_photo(upload)
+        return None
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        if self.cleaned_data.get("upload_photo"):
+            obj.photo_data = self.cleaned_data["upload_photo"]
+        elif self.cleaned_data.get("remove_photo"):
+            obj.photo_data = b""
+        if commit:
+            obj.save()
+            self.save_m2m()
+        return obj
+
     dimension_limits = DimensionLimitsField(label="ზომების დიაპაზონი (მმ)")
     class Meta:
         model = CatalogueProduct
@@ -88,16 +136,30 @@ class ProductAdmin(admin.ModelAdmin):
         ("Русский", {"fields": ("name_ru", "description_ru")}),
         ("English", {"fields": ("name_en", "description_en")}),
         ("ზომების კონფიგურატორი", {"fields": ("profile", "dimension_limits"), "description": 'აირჩიეთ ფორმა. შესაბამისი ზომების მინიმუმი და მაქსიმუმი მიუთითეთ მილიმეტრებში. ორივე ველი შეიძლება ცარიელი დატოვოთ. ცარიელი დიაპაზონი არ ნიშნავს წარმოების გარანტიას.'}),
-        ("ტექნიკური მონაცემები", {"fields": ("material", "dimensions", "thickness", "colors", "image_url", "updated_at")}),
+        ("ტექნიკური მონაცემები", {"fields": ("material", "dimensions", "thickness", "colors", "image_url", "upload_photo", "remove_photo", "updated_at")}),
     )
 
 
 @admin.register(QuoteRequest, site=catalogue_admin)
 class QuoteAdmin(admin.ModelAdmin):
-    list_display = ("id","product_name","customer_name","phone","status","quoted_price","assigned_to","follow_up","created_at")
+    actions = ("retry_telegram",)
+
+    @admin.action(description="Telegram შეტყობინების ხელახლა გაგზავნა", permissions=["change"])
+    def retry_telegram(self, request, queryset):
+        from roofing.notifications import notify_quote, configured
+        if not configured():
+            self.message_user(request, "Telegram ჯერ არ არის დაკავშირებული.", level="WARNING")
+            return
+        sent = 0
+        for quote in queryset.filter(telegram_sent_at__isnull=True)[:10]:
+            if notify_quote(quote):
+                sent += 1
+        self.message_user(request, f"გაიგზავნა: {sent}. ერთ ჯერზე მოწმდება მაქსიმუმ 10 მოთხოვნა.")
+
+    list_display = ("id","product_name","customer_name","phone","status","quoted_price","assigned_to","follow_up","telegram_sent_at","created_at")
     list_filter = ("status","assigned_to","follow_up","locale","created_at")
     search_fields = ("customer_name","phone","product_name")
-    readonly_fields = ("customer","product","product_name","customer_name","phone","dimensions","quantity","material","thickness","color","details","configuration","locale","created_at","updated_at")
+    readonly_fields = ("customer","product","product_name","customer_name","phone","dimensions","quantity","material","thickness","color","details","configuration","locale","created_at","updated_at","telegram_sent_at")
     fields = readonly_fields + ("status","quoted_price","assigned_to","follow_up","staff_note")
     list_select_related = ("customer","product","assigned_to")
     date_hierarchy = "created_at"
