@@ -213,6 +213,9 @@ class CraftsmanSurvey(models.Model):
     token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     active = models.BooleanField("ბმული აქტიურია", default=True)
     answers = models.JSONField(default=dict, blank=True, editable=False)
+    draft = models.JSONField(default=dict, blank=True, editable=False)
+    draft_revision = models.PositiveIntegerField(default=0, editable=False)
+    draft_saved_at = models.DateTimeField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     submitted_at = models.DateTimeField(null=True, blank=True, editable=False)
 
