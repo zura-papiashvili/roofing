@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin, GroupAdmin
 from django.contrib.auth.models import User, Group
-from .models import CatalogueCategory, CatalogueProduct
+from .models import CatalogueCategory, CatalogueProduct, QuoteRequest
 
 
 class LimonaAdmin(admin.AdminSite):
@@ -37,3 +37,14 @@ class ProductAdmin(admin.ModelAdmin):
         ("English", {"fields": ("name_en", "description_en")}),
         ("ტექნიკური მონაცემები", {"fields": ("material", "dimensions", "thickness", "colors", "image_url", "updated_at")}),
     )
+
+
+@admin.register(QuoteRequest, site=catalogue_admin)
+class QuoteAdmin(admin.ModelAdmin):
+    list_display = ("id","product_name","customer_name","phone","status","quoted_price","created_at")
+    list_filter = ("status","locale","created_at")
+    search_fields = ("customer_name","phone","product_name")
+    readonly_fields = ("product","product_name","customer_name","phone","dimensions","quantity","material","thickness","color","details","locale","created_at","updated_at")
+    fields = readonly_fields + ("status","quoted_price","staff_note")
+    def has_add_permission(self, request):
+        return False

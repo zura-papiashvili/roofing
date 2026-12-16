@@ -31,3 +31,7 @@ First increment: Georgian default homepage, Russian homepage, stable canonical U
 - New catalogue models and independent authenticated Django admin at /admin/. Old shop and blog URLs removed, old tables retained untouched. Staff login needs a superuser created securely via manage.py createsuperuser against the verified limona database.
 - Price optional in GEL, images use verified HTTPS URLs until independent Supabase Storage is configured. No fake products or prices. Technical fields are shared and intended for language-neutral values or codes.
 - First-party analytics, quote form/configurator, persistent media uploads and final domain remain next increments. Indexing stays off during development.
+
+## Quote requests
+- Localized product-specific and custom quote forms with CSRF, validation, honeypot and session duplicate throttling. Not an online purchase or binding quote. Staff-only management, status, price and notes. No external analytics or notifications containing personal data.
+- QUOTE_REQUESTS_ENABLED defaults to false until exposed shared database credentials have been rotated and retention/privacy policy reviewed. Enable only in Vercel Production. Session throttling is basic spam mitigation, not a distributed rate limiter.
