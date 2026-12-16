@@ -67,3 +67,57 @@ class QuoteTests(TestCase):
             self.product.dimension_limits = limits
             with self.assertRaises(ValidationError):
                 self.product.full_clean()
+
+    def test_dashboard_counts_and_permissions(self):
+        from django.utils import timezone
+        from store.models import DailyPublicEvent
+        self.client.post("/quote/", self.data)
+        DailyPublicEvent.objects.create(day=timezone.localdate(),event="view",page="home",language="ka",count=12)
+        self.client.force_login(get_user_model().objects.create_user("staff",is_staff=True))
+        response = self.client.get("/admin/")
+        self.assertNotContains(response,"სულ მოთხოვნები")
+        self.assertNotContains(response,"გვერდის ნახვები")
+        self.client.force_login(get_user_model().objects.create_superuser("manager",password="test"))
+        response = self.client.get("/admin/")
+        self.assertContains(response,"სულ მოთხოვნები")
+        self.assertContains(response,"გვერდის ნახვები")
+        self.assertEqual(response.context["crm"]["kpis"][0]["value"],1)
+        self.assertEqual(response.context["analytics"][0]["value"],12)
+
+    def test_photo_upload_and_published_route(self):
+        from io import BytesIO
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from store.photo_upload import prepare_photo
+        from django.core.exceptions import ValidationError
+        stream=BytesIO()
+        Image.new("RGB",(1800,900),"red").save(stream,"PNG")
+        upload=SimpleUploadedFile("image.png",stream.getvalue(),content_type="image/png")
+        data=prepare_photo(upload)
+        self.assertLessEqual(len(data),400*1024)
+        self.assertEqual(Image.open(BytesIO(data)).size,(1600,800))
+        self.product.photo_data=data
+        self.product.save()
+        self.assertContains(self.client.get("/products/example/"),"/photos/example/")
+        response=self.client.get("/photos/example/")
+        self.assertEqual(response["Content-Type"],"image/jpeg")
+        self.assertEqual(self.client.get("/photos/example/",HTTP_IF_NONE_MATCH=response["ETag"]).status_code,304)
+        self.product.published=False
+        self.product.save()
+        self.assertEqual(self.client.get("/photos/example/").status_code,404)
+        with self.assertRaises(ValidationError):
+            prepare_photo(SimpleUploadedFile("fake.png",b"not an image"))
+
+    @override_settings(LIMONA_TELEGRAM_TOKEN="123:fake",LIMONA_TELEGRAM_CHAT_ID="123")
+    def test_notification_without_contact_data(self):
+        from unittest.mock import patch
+        import json
+        with patch("roofing.notifications.urlopen") as send:
+            send.return_value.__enter__.return_value.read.return_value=b'{"ok":true}'
+            self.assertEqual(self.client.post("/quote/", self.data).status_code,302)
+            q=QuoteRequest.objects.get()
+            self.assertIsNotNone(q.telegram_sent_at)
+            body=json.loads(send.call_args.args[0].data)
+            self.assertIn(str(q.pk),body["text"])
+            self.assertNotIn(self.data["phone"],body["text"])
+            self.assertNotIn(self.data["customer_name"],body["text"])
