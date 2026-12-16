@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ka"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>ლიმონა — პროდუქციის კითხვარი</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#192523;font:18px/1.65 system-ui,sans-serif}main{max-width:650px;margin:auto;padding:20px 14px 40px}h1{font-size:28px;line-height:1.4;margin:0 0 12px}h2{font-size:22px;line-height:1.4;margin:26px 0 12px}p{margin:0 0 14px}.intro,.part,.other{background:white;border:1px solid #d6dfdc;border-radius:12px;padding:16px;margin:10px 0}.part>label{display:flex;align-items:center;gap:12px;font-weight:700;min-height:48px;cursor:pointer}.part:has(input[type=checkbox]:checked){border-color:#21634e;background:#fafffc}input[type=checkbox]{width:26px;height:26px;accent-color:#21634e;flex-shrink:0;margin:0 8px 0 0;vertical-align:middle}input:not([type=checkbox]),textarea{width:100%;padding:12px;font:inherit;color:inherit;border:1px solid #8a9994;border-radius:8px;background:#fff}label{display:block;font-size:18px}.details{margin-top:10px;padding-top:12px;border-top:1px solid #d6dfdc}.details[hidden]{display:none}.prices{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{margin:12px 0}.other label{min-height:44px}.errorlist,.alert{color:#9c2525}.errorlist{padding-left:24px}button{width:100%;border:0;border-radius:10px;padding:17px;background:#21634e;color:white;font:700 20px/1.5 system-ui,sans-serif;cursor:pointer}small{display:block;color:#53625d;font-size:15px}.success{padding:24px;background:#e6f4eb;border-radius:12px}input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #efad46;outline-offset:3px}@media(max-width:360px){.prices{grid-template-columns:1fr}}
+</style></head><body><main>
+{% if submitted %}<div class="success"><h1>გმადლობთ!</h1><p>თქვენი პასუხები შენახულია. შეგიძლიათ დახუროთ ეს გვერდი.</p></div><script>try{localStorage.removeItem("limona-survey:"+location.pathname)}catch(e){}</script>
+{% else %}
+<section class="intro"><h1>რას ამზადებთ და რა ღირს?</h1><p>მონიშნეთ მხოლოდ ის ნაწარმი, რასაც ამზადებთ. შემდეგ მიუწერეთ ფასი მეტრზე ან ცალზე.</p><p>თუ ფასი ზომაზეა დამოკიდებული, ჩაწერეთ ზომა ან დატოვეთ ფასი ცარიელი.</p><small id="draft-status">შეავსეთ რაც იცით. ყველა ველი აუცილებელი არ არის.</small></section>
+<form method="post" id="survey">{% csrf_token %}{{ form.non_field_errors }}{% if message %}<p class="alert" role="alert">{{ message }}</p>{% endif %}
+{% for title, rows in groups %}<section><h2>{{ title }}</h2>
+{% for key,name,check,meter,piece,note in rows %}<div class="part" data-part>
+<label for="{{ check.id_for_label }}">{{ check }} {{ name }}</label>{{ check.errors }}
+<div class="details" data-details><div class="prices"><div>{{ meter.label_tag }}{{ meter }}{{ meter.errors }}</div><div>{{ piece.label_tag }}{{ piece }}{{ piece.errors }}</div></div><div class="field">{{ note.label_tag }}{{ note }}{{ note.errors }}</div></div>
+</div>{% endfor %}</section>{% endfor %}
+<h2>მასალა და სხვა ინფორმაცია</h2>
+<section class="other"><div class="field"><strong>{{ form.materials.label }}</strong>{{ form.materials }}{{ form.materials.errors }}</div><div class="field"><strong>{{ form.services.label }}</strong>{{ form.services }}{{ form.services.errors }}</div>
+{% for field in extra %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}</section>
+<button type="submit">პასუხების გაგზავნა</button><p><small>გაგზავნის შემდეგ ინფორმაცია ჩვენთან შეინახება და კატალოგში ავტომატურად არ გამოქვეყნდება.</small></p>
+</form>
+<script>
+(function(){
+const form=document.getElementById("survey"), key="limona-survey:"+location.pathname, status=document.getElementById("draft-status");
+const inputs=Array.from(form.querySelectorAll("input:not([type=hidden]),textarea"));
+{% if not form.is_bound %}
+try {const saved=JSON.parse(localStorage.getItem(key)||"null");if(saved){inputs.forEach((el,i)=>{if(Object.prototype.hasOwnProperty.call(saved,i)){if(el.type==="checkbox")el.checked=Boolean(saved[i]);else el.value=saved[i]}});status.textContent="წინა შევსებული მონაცემები აღდგენილია.";}}catch(e){}
+{% endif %}
+function sync(){document.querySelectorAll("[data-part]").forEach(part=>{const check=part.querySelector("input[type=checkbox]"), details=part.querySelector("[data-details]");const show=check.checked||Boolean(details.querySelector(".errorlist"));details.hidden=!show;details.querySelectorAll("input").forEach(el=>el.disabled=!show);});}
+function save(){try{localStorage.setItem(key,JSON.stringify(inputs.map(el=>el.type==="checkbox"?el.checked:el.value)));status.textContent="შევსებული მონაცემები ამ ტელეფონში შენახულია."}catch(e){}}
+form.addEventListener("input",()=>{sync();save()});form.addEventListener("change",()=>{sync();save()});form.addEventListener("submit",save);sync();
+})();
+</script>
+{% endif %}
+</main></body></html>

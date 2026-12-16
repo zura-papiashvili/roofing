@@ -251,6 +251,8 @@ class PublicIndexingMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
+        if response.headers.get("X-Robots-Tag") == "noindex, nofollow":
+            return response
         if response.get("Content-Type", "").startswith("text/html") and (
             not settings.PUBLIC_INDEXING_ENABLED or response.status_code != 200 or not response.has_header("X-Robots-Tag")
         ):
