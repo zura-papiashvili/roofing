@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin, GroupAdmin
 from django.contrib.auth.models import User, Group
-from .models import CatalogueCategory, CatalogueProduct, QuoteRequest
+from .models import CatalogueCategory, CatalogueProduct, QuoteRequest, Customer
 
 
 class LimonaAdmin(admin.AdminSite):
@@ -35,20 +35,38 @@ class ProductAdmin(admin.ModelAdmin):
         ("ქართული", {"fields": ("name_ka", "description_ka")}),
         ("Русский", {"fields": ("name_ru", "description_ru")}),
         ("English", {"fields": ("name_en", "description_en")}),
+        ("ზომების კონფიგურატორი", {"fields": ("profile", "dimension_limits"), "description": 'აირჩიეთ ფორმა. სურვილისამებრ მიუთითეთ დიაპაზონები JSON ფორმატით, მაგ. {"a": [20, 300], "length": [500, 3000]}. ყველა ზომა მილიმეტრებშია. ცარიელი დიაპაზონი არ ნიშნავს წარმოების გარანტიას.'}),
         ("ტექნიკური მონაცემები", {"fields": ("material", "dimensions", "thickness", "colors", "image_url", "updated_at")}),
     )
 
 
 @admin.register(QuoteRequest, site=catalogue_admin)
 class QuoteAdmin(admin.ModelAdmin):
-    list_display = ("id","product_name","customer_name","phone","status","quoted_price","created_at")
-    list_filter = ("status","locale","created_at")
+    list_display = ("id","product_name","customer_name","phone","status","quoted_price","assigned_to","follow_up","created_at")
+    list_filter = ("status","assigned_to","follow_up","locale","created_at")
     search_fields = ("customer_name","phone","product_name")
-    readonly_fields = ("product","product_name","customer_name","phone","dimensions","quantity","material","thickness","color","details","locale","created_at","updated_at")
-    fields = readonly_fields + ("status","quoted_price","staff_note")
+    readonly_fields = ("customer","product","product_name","customer_name","phone","dimensions","quantity","material","thickness","color","details","configuration","locale","created_at","updated_at")
+    fields = readonly_fields + ("status","quoted_price","assigned_to","follow_up","staff_note")
+    list_select_related = ("customer","product","assigned_to")
+    date_hierarchy = "created_at"
+    list_editable = ("status", "follow_up")
     def has_add_permission(self, request):
         return False
 
+
+@admin.register(Customer, site=catalogue_admin)
+class CustomerAdmin(admin.ModelAdmin):
+    list_display = ("name", "phone", "request_count", "created_at")
+    search_fields = ("name", "phone", "phone_key")
+    readonly_fields = ("phone_key", "phone", "created_at")
+    def get_queryset(self, request):
+        from django.db.models import Count
+        return super().get_queryset(request).annotate(total_requests=Count("requests"))
+    @admin.display(description="მოთხოვნები", ordering="total_requests")
+    def request_count(self, obj):
+        return obj.total_requests
+    def has_add_permission(self, request):
+        return False
 
 from django.conf import settings
 from django.urls import reverse
