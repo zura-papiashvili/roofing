@@ -1,6 +1,6 @@
 # Roofing v2
 
-First increment: Georgian default homepage, Russian homepage, stable canonical URLs, reciprocal hreflang, Open Graph, robots.txt, sitemap, isolated CI tests. VakhoRoof is a provisional public label based on the supplied Facebook page; final name, logo, products, photos, address, and pricing need confirmation.
+First increment: Georgian default homepage, Russian homepage, stable canonical URLs, reciprocal hreflang, Open Graph, robots.txt, sitemap, isolated CI tests. The confirmed brand is LIMONA (Georgian: ლიმონა; Russian: Лимона), named after the founder’s nickname. Use graphite and lemon accents as the preliminary visual direction. The existing VakhoRoof Facebook URL remains unchanged. Final logo, domain, products, photos, address, and pricing need confirmation.
 
 ## Release guard
 - Do not merge until production database, storage, dependencies, deployment runtime and legacy checkout are reviewed.

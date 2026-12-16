@@ -19,6 +19,13 @@ class PublicSeoTests(SimpleTestCase):
         self.assertContains(response, 'rel="canonical" href="https://roofing.example/ru/"')
         self.assertContains(response, 'hreflang="ka" href="https://roofing.example/"')
 
+    def test_brand_is_localized_and_existing_facebook_link_preserved(self):
+        for path, brand in (("/", "ლიმონა"), ("/ru/", "Лимона")):
+            response = self.client.get(path)
+            self.assertContains(response, brand)
+            self.assertContains(response, 'property="og:site_name" content="LIMONA"')
+            self.assertContains(response, "https://www.facebook.com/VakhoRoof")
+
     def test_sitemap_only_reviewed_pages(self):
         response = self.client.get("/sitemap.xml")
         self.assertContains(response, "<loc>https://roofing.example/</loc>")
