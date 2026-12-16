@@ -33,7 +33,7 @@ class McpTests(TestCase):
         self.assertEqual(query["iss"],["https://limona.ge"])
         return query["code"][0]
     def exchange(self,client_id,code,verifier=None,**extra):
-        return self.client.post("/mcp/token",{"grant_type":"authorization_code","client_id":client_id,"code":code,"redirect_uri":self.uri,"code_verifier":verifier or self.verifier,"resource":self.resource,**extra})
+        return self.client.post("/mcp/token",urlencode({"grant_type":"authorization_code","client_id":client_id,"code":code,"redirect_uri":self.uri,"code_verifier":verifier or self.verifier,"resource":self.resource,**extra}),content_type="application/x-www-form-urlencoded")
     def test_oauth_and_read_only_tools(self):
         self.assertEqual(self.rpc("tools/list").status_code,401)
         self.assertIn("resource_metadata",self.rpc("tools/list")["WWW-Authenticate"])
@@ -54,7 +54,7 @@ class McpTests(TestCase):
         self.assertIn("12.50",result["content"][0]["text"])
         self.assertNotIn(str(survey.token),result["content"][0]["text"])
         self.assertTrue(self.rpc("tools/call",{"name":"delete_product","arguments":{}},access).json()["result"]["isError"])
-        refresh=self.client.post("/mcp/token",{"grant_type":"refresh_token","client_id":client_id,"refresh_token":tokens["refresh_token"]}).json()
+        refresh=self.client.post("/mcp/token",urlencode({"grant_type":"refresh_token","client_id":client_id,"refresh_token":tokens["refresh_token"]}),content_type="application/x-www-form-urlencoded").json()
         self.assertIn("access_token",refresh)
         self.assertEqual(self.rpc("tools/list",token=access).status_code,401)
         self.assertEqual(self.rpc("tools/list",token=refresh["access_token"]).status_code,200)
