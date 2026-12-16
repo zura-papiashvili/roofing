@@ -95,7 +95,7 @@ class DimensionLimitsField(forms.MultiValueField):
 
 
 class ProductAdminForm(forms.ModelForm):
-    upload_photo = forms.FileField(label="ფოტოს ატვირთვა", required=False, widget=forms.ClearableFileInput(attrs={"accept":"image/jpeg,image/png,image/webp"}), help_text="JPG, PNG, WebP; მაქსიმუმ 8 MB. ფოტო ავტომატურად შემცირდება.")
+    upload_photo = forms.FileField(label="ფოტოს ატვირთვა", required=False, widget=forms.ClearableFileInput(attrs={"accept":"image/jpeg,image/png,image/webp"}), help_text="JPG, PNG, WebP; მაქსიმუმ 4 MB. ფოტო ავტომატურად შემცირდება.")
     remove_photo = forms.BooleanField(label="ატვირთული ფოტოს წაშლა", required=False)
 
     def clean_upload_photo(self):
