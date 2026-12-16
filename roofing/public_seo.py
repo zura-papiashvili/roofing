@@ -142,6 +142,17 @@ COPY = {
     "next": "Next"
   }
 }
+VISIT_COPY = {
+    "ka": {"visit_city":"თბილისი","visit_heading":"ეწვიეთ ჩვენს საწარმოს","visit_text":"ადგილზე შეათანხმეთ დეტალის ფორმა, მასალა, ფერი, ზომები და დამზადების პირობები.","visit_hours":"მოსვლამდე დაგვირეკეთ სამუშაო საათების დასაზუსტებლად.","directions":"მისამართი რუკაზე","bring_heading":"რა მოვიტანოთ?","bring_size":"სასურველი ზომები","bring_photo":"ფოტო ან ესკიზი, თუ გაქვთ","bring_quantity":"სავარაუდო რაოდენობა","meter":"მ","piece":"ცალი","visit_cta":"საწარმოში მოსვლა"},
+    "ru": {"visit_city":"Тбилиси","visit_heading":"Посетите наше производство","visit_text":"На месте согласуйте форму, материал, цвет, размеры и условия изготовления.","visit_hours":"Перед визитом позвоните, чтобы уточнить часы работы.","directions":"Адрес на карте","bring_heading":"Что взять с собой?","bring_size":"Нужные размеры","bring_photo":"Фото или эскиз, если есть","bring_quantity":"Примерное количество","meter":"м","piece":"шт.","visit_cta":"Посетить производство"},
+    "en": {"visit_city":"Tbilisi","visit_heading":"Visit our workshop","visit_text":"Discuss the shape, material, colour, dimensions and manufacturing requirements in person.","visit_hours":"Please call before visiting to confirm opening hours.","directions":"Address on map","bring_heading":"What to bring","bring_size":"Required dimensions","bring_photo":"A photo or sketch, if available","bring_quantity":"Approximate quantity","meter":"m","piece":"piece","visit_cta":"Visit our workshop"},
+}
+for lang, visit_copy in VISIT_COPY.items():
+    COPY[lang].update(visit_copy)
+
+from urllib.parse import urlencode
+MAPS_URL = "https://www.google.com/maps/search/?" + urlencode({"api":1,"query":"თბილისი, გურამიშვილის 188 ე, საქართველო"})
+
 HOME_PATHS = {"ka": "/", "ru": "/ru/", "en": "/en/"}
 FACEBOOK_URL = "https://www.facebook.com/VakhoRoof"
 PHONE = "+995597772594"
@@ -166,7 +177,7 @@ def card(product, lang):
             "url": catalogue_path(lang, "products/" + product.slug + "/"),
             "quote_url": catalogue_path(lang, "quote/" + product.slug + "/"),
             "image": "/photos/" + product.slug + "/" if product.has_uploaded_photo else (product.image_url if product.image_url.startswith("https://") else ""),
-            "price": product.price, "material": product.material, "dimensions": product.dimensions,
+            "price": product.price, "price_per_meter": product.price_per_meter, "price_per_piece": product.price_per_piece, "material": product.material, "dimensions": product.dimensions,
             "thickness": product.thickness, "colors": product.colors}
 
 
@@ -182,7 +193,7 @@ def page(request, lang, template, suffix="", title=None, description=None, **ext
                "business_url": public_url("/"),
                "home_url": HOME_PATHS[lang], "products_url": catalogue_path(lang, "products/"),
                "quote_url": catalogue_path(lang, "quote/"), "quote_label": {"ka": "ფასის მოთხოვნა", "ru": "Запрос стоимости", "en": "Request a quote"}[lang],
-               "contact_url": HOME_PATHS[lang] + "#contact", "facebook_url": FACEBOOK_URL, "phone": PHONE,
+               "contact_url": HOME_PATHS[lang] + "#contact", "facebook_url": FACEBOOK_URL, "phone": PHONE, "maps_url": MAPS_URL,
                "indexable": settings.PUBLIC_INDEXING_ENABLED and not request.GET,
                "analytics_enabled": settings.PUBLIC_ANALYTICS_ENABLED and not settings.LIMONA_DEV_MODE,
                "analytics_page": "home" if not suffix else "catalogue" if suffix == "products/" else "product" if suffix.startswith("products/") else "quote",
