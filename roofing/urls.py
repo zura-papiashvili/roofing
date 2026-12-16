@@ -12,6 +12,7 @@ urlpatterns = [
     path("mcp/authorize", mcp_oauth.authorize),
     path("mcp/token", mcp_oauth.token),
     path("photos/<slug:slug>/", public_seo.photo, name="product_photo"),
+    path("gallery-photo/<int:photo_id>/", public_seo.gallery_photo, name="gallery_photo"),
     path("analytics/event/", analytics.track, name="public_analytics"),
     path("admin/setup/", admin_setup.setup, name="admin_setup"),
     path("admin/", catalogue_admin.urls),
@@ -25,6 +26,7 @@ for lang, prefix in (("ka", ""), ("ru", "ru/"), ("en", "en/")):
         path(prefix, public_seo.home, {"lang": lang}, name="home_" + lang),
         path(prefix + "quote/", quotes.quote, {"lang": lang}, name="quote_" + lang),
         path(prefix + "quote/<slug:slug>/", quotes.quote, {"lang": lang}, name="quote_product_" + lang),
+        path(prefix + "categories/<slug:slug>/", public_seo.category_page, {"lang": lang}, name="category_" + lang),
         path(prefix + "products/", public_seo.catalogue, {"lang": lang}, name="catalogue_" + lang),
         path(prefix + "products/<slug:slug>/", public_seo.product, {"lang": lang}, name="product_" + lang),
     ]
