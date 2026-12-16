@@ -247,7 +247,7 @@ def product(request, slug, lang="ka"):
 def robots_txt(request):
     body = "User-agent: *\nDisallow: /\n"
     if settings.PUBLIC_INDEXING_ENABLED:
-        body = "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /survey/\nDisallow: /analytics/\nSitemap: " + public_url("/sitemap.xml") + "\n"
+        body = "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /survey/\nDisallow: /analytics/\nDisallow: /mcp\nSitemap: " + public_url("/sitemap.xml") + "\n"
     return HttpResponse(body, content_type="text/plain")
 
 

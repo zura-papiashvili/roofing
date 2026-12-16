@@ -268,3 +268,28 @@ class WorkshopVisitAdmin(admin.ModelAdmin):
     list_filter = ("source", "ordered", "created_at")
     date_hierarchy = "created_at"
     list_editable = ("ordered",)
+
+
+from .models import McpGrant
+
+@admin.register(McpGrant, site=catalogue_admin)
+class McpGrantAdmin(admin.ModelAdmin):
+    list_display = ("user", "created_at", "access_expires", "refresh_expires", "revoked")
+    fields = list_display
+    readonly_fields = list_display
+    actions = ("revoke_grants",)
+    list_filter = ("revoked",)
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+    def has_add_permission(self, request):
+        return False
+    def has_delete_permission(self, request, obj=None):
+        return False
+    @admin.action(description="MCP წვდომის გაუქმება", permissions=["change"])
+    def revoke_grants(self, request, queryset):
+        count = queryset.update(revoked=True)
+        self.message_user(request, f"გაუქმდა {count} წვდომა.")
