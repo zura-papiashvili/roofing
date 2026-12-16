@@ -1,0 +1,27 @@
+{% if analytics_enabled %}<form id="limona-analytics" hidden>{% csrf_token %}</form>
+<script>
+(function(){
+  if(navigator.doNotTrack==="1" || window.doNotTrack==="1" || navigator.globalPrivacyControl===true) return;
+  const form=document.getElementById("limona-analytics");
+  const token=form.querySelector("[name=csrfmiddlewaretoken]").value;
+  const page="{{ analytics_page }}", lang="{{ language }}";
+  function track(event){
+    const data=new URLSearchParams({event:event,page:page,lang:lang,csrfmiddlewaretoken:token});
+    if(navigator.sendBeacon && navigator.sendBeacon("{% url 'public_analytics' %}",data))return;
+    fetch("{% url 'public_analytics' %}",{method:"POST",body:data,credentials:"same-origin",keepalive:true}).catch(()=>{});
+  }
+  track("view");
+  {% if saved %}track("quote_sent");{% endif %}
+  document.addEventListener("click",function(e){
+    const link=e.target.closest("a[href]");
+    if(!link)return;
+    const href=link.getAttribute("href");
+    if(href.startsWith("tel:"))track("call");
+    else if(href==="{{ facebook_url|escapejs }}")track("facebook");
+    else if(href.startsWith("{{ quote_url|escapejs }}"))track("quote_click");
+    else if(href==="{{ products_url|escapejs }}")track("catalogue_click");
+    else if(href.startsWith("{{ products_url|escapejs }}"))track("product_click");
+  });
+  document.addEventListener("submit",function(e){if(e.target.classList.contains("search"))track("search");});
+})();
+</script>{% endif %}
