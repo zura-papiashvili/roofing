@@ -57,6 +57,24 @@ from .models import CraftsmanSurvey
 
 @admin.register(CraftsmanSurvey, site=catalogue_admin)
 class CraftsmanSurveyAdmin(admin.ModelAdmin):
+    actions = ("create_catalogue_drafts",)
+
+    def has_import_permission(self, request):
+        return (not settings.LIMONA_DEV_MODE
+                and self.has_view_or_change_permission(request)
+                and request.user.has_perms(("store.add_cataloguecategory", "store.add_catalogueproduct")))
+
+    @admin.action(description="კატალოგის მონახაზების შექმნა", permissions=["import"])
+    def create_catalogue_drafts(self, request, queryset):
+        from .survey_import import import_survey_drafts
+        created = skipped = 0
+        for survey in queryset.filter(submitted_at__isnull=False):
+            added, ignored = import_survey_drafts(survey)
+            created += added
+            skipped += ignored
+        self.message_user(request, f"შეიქმნა {created} მონახაზი; გამოტოვებულია {skipped}. "
+                          "აღწერა, ფასები და ზომები გადაამოწმეთ კითხვარში გამოქვეყნებამდე.")
+
     list_display = ("label", "active", "created_at", "submitted_at", "survey_link")
     readonly_fields = ("created_at", "submitted_at", "survey_link", "answer_summary")
     fields = ("label", "active", "survey_link", "created_at", "submitted_at", "answer_summary")
