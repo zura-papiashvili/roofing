@@ -176,6 +176,7 @@ def page(request, lang, template, suffix="", title=None, description=None, **ext
                                "url": public_url(catalogue_path(code, suffix)), "label": label}
                               for code, label in (("ka", "ქართული"), ("ru", "Русский"), ("en", "English"))],
                "default_url": public_url(catalogue_path("ka", suffix)),
+               "business_url": public_url("/"),
                "home_url": HOME_PATHS[lang], "products_url": catalogue_path(lang, "products/"),
                "quote_url": catalogue_path(lang, "quote/"), "quote_label": {"ka": "ფასის მოთხოვნა", "ru": "Запрос стоимости", "en": "Request a quote"}[lang],
                "contact_url": HOME_PATHS[lang] + "#contact", "facebook_url": FACEBOOK_URL, "phone": PHONE,
