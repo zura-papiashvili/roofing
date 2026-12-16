@@ -1,27 +1,8 @@
 {
-"version": 2,
-"builds": [
-  {
-    "src": "roofing/wsgi.py",
-    "use": "@vercel/python",
-    "config": {
-      "maxLambdaSize": "15mb",
-      "runtime": "python3.9"
-    }
-  },
-  {
-    "src": "vercel-build.sh",
-      "use": "@vercel/python",
-    "config": {
-      "distDir": "staticfiles"
-    }
-  }
-],
-"routes": [
-  {
-    "src": "/(.*)",
-    "dest": "roofing/wsgi.py"
-  }
-],
-"outputDirectory": "staticfiles"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "django",
+  "regions": [
+    "fra1"
+  ],
+  "buildCommand": "python manage.py check --settings=roofing.settings_preview"
 }
