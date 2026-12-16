@@ -1,0 +1,37 @@
+<section class="step" id="product-profile" data-profile="{{ profile }}" style="margin:20px 0">
+<h2>{% if language == 'ka' %}დეტალის ზომების კონფიგურატორი{% elif language == 'ru' %}Конфигуратор размеров{% else %}Component configurator{% endif %}</h2>
+<svg viewBox="0 0 320 180" role="img" aria-label="{% if language == 'ka' %}სქემატური განივკვეთი{% elif language == 'ru' %}Схематический профиль{% else %}Illustrative cross-section{% endif %}" style="width:100%;max-height:200px">
+<path id="profile-line" d="{% if profile == 'flat' %}M55 85H265{% elif profile == 'l' %}M80 28V120H245{% elif profile == 'u' %}M60 28V120H260V28{% elif profile == 'z' %}M50 40H150V120H270{% elif profile == 'ridge' %}M40 120L160 42 280 120{% endif %}" fill="none" stroke="#354e60" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<g id="profile-measures" fill="#354e60" font-size="12" text-anchor="middle"></g></svg>
+{% for dimension in profile_dimensions %}<label for="profile-{{ dimension.key }}">{{ dimension.label }} (mm)</label><input id="profile-{{ dimension.key }}" data-dim="{{ dimension.key }}" type="number" inputmode="numeric" step="1" min="{{ dimension.min }}" max="{{ dimension.max }}" required placeholder="{{ dimension.min }} – {{ dimension.max }}" style="display:block;width:100%;box-sizing:border-box;padding:9px;margin:5px 0 10px">{% endfor %}
+<p>{% if language == 'ka' %}გაშლილი სიგანე{% elif language == 'ru' %}Ширина развёртки{% else %}Nominal unfolded width{% endif %}: <strong><output id="profile-width" aria-live="polite">—</output></strong></p>
+<p>{% if language == 'ka' %}თუნუქის ფართობი (1 დეტალი){% elif language == 'ru' %}Площадь листа (1 деталь){% else %}Sheet area (one component){% endif %}: <strong><output id="profile-area" aria-live="polite">—</output></strong></p>
+<p class="muted">{% if language == 'ka' %}სქემა და გამოთვლა საორიენტაციოა. მოხრის რადიუსი, კუთხე, დანამატები და ნარჩენი არ არის გათვალისწინებული. საბოლოო ზომები და წარმოების შესაძლებლობა შეათანხმეთ საწარმოსთან.{% elif language == 'ru' %}Схема и расчёт ориентировочные. Радиус, угол гиба, припуски и отходы не учтены. Согласуйте размеры и возможность изготовления с производителем.{% else %}Illustration and calculation are indicative. Bend radii, angles, allowances and waste are excluded. Confirm final dimensions and feasibility with the workshop.{% endif %}</p>
+<button type="button" class="btn alt" id="profile-copy" disabled>{% if language == 'ka' %}ზომების კოპირება{% elif language == 'ru' %}Копировать размеры{% else %}Copy dimensions{% endif %}</button><span id="profile-copy-status" role="status"></span>
+<textarea id="profile-summary" readonly hidden style="width:100%;margin-top:8px"></textarea>
+<script>
+(()=>{const root=document.currentScript.closest("#product-profile"), inputs=[...root.querySelectorAll("[data-dim]")], path=root.querySelector("#profile-line"), labels=root.querySelector("#profile-measures"), width=root.querySelector("#profile-width"), area=root.querySelector("#profile-area"), copy=root.querySelector("#profile-copy"), summary=root.querySelector("#profile-summary"), status=root.querySelector("#profile-copy-status");
+const num=new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:4});
+function update(){
+ const vals=Object.fromEntries(inputs.map(i=>[i.dataset.dim,i.valueAsNumber]));
+ const valid=inputs.every(i=>i.value!==""&&i.checkValidity()&&Number.isInteger(i.valueAsNumber));
+ copy.disabled=!valid;summary.hidden=true;status.textContent="";
+ if(!valid){width.textContent=area.textContent="—";return;}
+ const {a,b=0,c=0,length}=vals,w=a+b+c;
+ width.textContent=num.format(w)+" mm";area.textContent=num.format(w*length/1000000)+" m²";
+ const profile=root.dataset.profile;
+ let points=[[0,0]];
+ if(profile==="flat")points.push([a,0]);
+ else if(profile==="l")points.push([0,a],[b,a]);
+ else if(profile==="u")points.push([0,a],[b,a],[b,a-c]);
+ else if(profile==="z")points.push([a,0],[a,b],[a+c,b]);
+ else if(profile==="ridge")points.push([a*Math.cos(Math.PI/6),-a/2],[(a+b)*Math.cos(Math.PI/6),(b-a)/2]);
+ const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),minX=Math.min(...xs),minY=Math.min(...ys),dx=Math.max(...xs)-minX,dy=Math.max(...ys)-minY,scale=Math.min(230/(dx||1),108/(dy||1)),coords=points.map(([x,y])=>[160+(x-minX-dx/2)*scale,90+(y-minY-dy/2)*scale]);
+ path.setAttribute("d",coords.map(([x,y],i)=>(i?"L":"M")+x+" "+y).join(" "));
+ labels.replaceChildren();
+ for(let i=1;i<coords.length;i++){const label=document.createElementNS("http://www.w3.org/2000/svg","text"),key=["a","b","c"][i-1];label.setAttribute("x",(coords[i][0]+coords[i-1][0])/2);label.setAttribute("y",(coords[i][1]+coords[i-1][1])/2-10);label.textContent=key.toUpperCase()+"="+vals[key];labels.append(label);}
+ summary.value="{{ item.name|escapejs }} — "+inputs.map(i=>i.dataset.dim.toUpperCase()+": "+i.value+" mm").join(" / ");
+}
+inputs.forEach(i=>i.addEventListener("input",update));copy.addEventListener("click",async()=>{summary.hidden=false;summary.select();try{await navigator.clipboard.writeText(summary.value);status.textContent=" ✓";}catch(e){summary.focus();}});update();
+})();
+</script></section>
