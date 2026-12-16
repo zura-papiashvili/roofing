@@ -201,10 +201,11 @@ def catalogue(request, lang="ka"):
         qs = qs.filter(**{"name_" + lang + "__icontains": q})
     if category:
         qs = qs.filter(category__slug=category)
-    categories = [{"slug": c.slug, "name": getattr(c, "name_" + lang)}
-                  for c in CatalogueCategory.objects.filter(active=True)]
     if settings.LIMONA_DEV_MODE:
         categories, qs = [], []
+    else:
+        categories = [{"slug": c.slug, "name": getattr(c, "name_" + lang)}
+                      for c in CatalogueCategory.objects.filter(active=True)]
     pagination = Paginator(qs, 18).get_page(request.GET.get("page"))
     params = request.GET.copy()
     params.pop("page", None)

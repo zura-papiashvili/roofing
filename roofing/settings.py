@@ -71,9 +71,8 @@ ROOT_URLCONF = "roofing.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [
-            BASE_DIR / "templates",
-        ],
+        # New public templates live inside installed apps; ignore obsolete global overrides.
+        "DIRS": [],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
