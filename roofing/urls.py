@@ -1,8 +1,16 @@
 from django.urls import path
-from . import public_seo, quotes, craftsman_survey, admin_setup, analytics
+from . import public_seo, quotes, craftsman_survey, admin_setup, analytics, mcp_oauth, mcp_api
 from store.catalogue_admin import catalogue_admin
 
 urlpatterns = [
+    path("mcp", mcp_api.mcp, name="limona_mcp"),
+    path("mcp/", mcp_api.mcp),
+    path(".well-known/oauth-protected-resource", mcp_oauth.protected_resource),
+    path(".well-known/oauth-protected-resource/mcp", mcp_oauth.protected_resource),
+    path(".well-known/oauth-authorization-server", mcp_oauth.metadata),
+    path("mcp/register", mcp_oauth.register),
+    path("mcp/authorize", mcp_oauth.authorize),
+    path("mcp/token", mcp_oauth.token),
     path("photos/<slug:slug>/", public_seo.photo, name="product_photo"),
     path("analytics/event/", analytics.track, name="public_analytics"),
     path("admin/setup/", admin_setup.setup, name="admin_setup"),
