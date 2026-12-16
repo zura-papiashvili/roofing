@@ -1,89 +1,256 @@
-"""Localized public entry points. Only reviewed translations are indexable."""
+"""Three-language catalogue and public SEO. No legacy checkout."""
 from xml.etree.ElementTree import Element, SubElement, tostring
-
 from django.conf import settings
+from django.core.paginator import Paginator
 from django.http import HttpResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_safe
+from django.utils.translation import override
+from store.models import CatalogueCategory, CatalogueProduct
 
-HOME_PATHS = {"ka": "/", "ru": "/ru/"}
-FACEBOOK_URL = "https://www.facebook.com/VakhoRoof"
 COPY = {
-    "ka": {
-        "brand": "ლიმონა",
-        "title": "ლიმონა (LIMONA) | სახურავის აქსესუარების წარმოება",
-        "description": "ლიმონა — სახურავის აქსესუარების წარმოება. დაგვიკავშირდით პროდუქციისა და შეკვეთის პირობების გასარკვევად.",
-        "heading": "სახურავის აქსესუარების წარმოება",
-        "intro": "სახურავის აქსესუარები პირდაპირ მწარმოებლისგან. მოგვწერეთ და ერთად დავაზუსტოთ თქვენთვის საჭირო პროდუქცია.",
-        "contact": "დაგვიკავშირდით Facebook-ზე",
-        "section": "შეკვეთის შესახებ",
-        "details": "მოგვაწოდეთ სასურველი დეტალის აღწერა, ზომები და რაოდენობა. პროდუქციის ხელმისაწვდომობასა და ფასს საწარმოსთან დააზუსტებთ.",
-        "nav_label": "ენის არჩევა",
-    },
-    "ru": {
-        "brand": "Лимона",
-        "title": "Лимона (LIMONA) | Производство кровельных аксессуаров",
-        "description": "Лимона — производство кровельных аксессуаров. Свяжитесь с нами, чтобы уточнить ассортимент и условия заказа.",
-        "heading": "Производство кровельных аксессуаров",
-        "intro": "Кровельные аксессуары напрямую от производителя. Напишите нам, чтобы уточнить, какие изделия вам нужны.",
-        "contact": "Связаться через Facebook",
-        "section": "Как сделать заказ",
-        "details": "Сообщите, какая деталь вам нужна, её размеры и количество. Наличие и стоимость уточняйте у производителя.",
-        "nav_label": "Выбор языка",
-    },
+  "ka": {
+    "brand": "ლიმონა",
+    "nav_home": "მთავარი",
+    "nav_products": "პროდუქცია",
+    "nav_contact": "კონტაქტი",
+    "title": "ლიმონა (LIMONA) | სახურავის აქსესუარების წარმოება",
+    "heading": "სახურავის აქსესუარების წარმოება",
+    "intro": "სახურავის აქსესუარები პირდაპირ მწარმოებლისგან. მოგვწერეთ სასურველი დეტალის, ზომებისა და რაოდენობის შესახებ.",
+    "eyebrow": "ლითონის დეტალები • თბილისი",
+    "browse": "პროდუქციის ნახვა",
+    "quote": "შეკვეთის პირობები",
+    "featured": "ჩვენი პროდუქცია",
+    "catalog_intro": "დაათვალიერეთ კატალოგი და შეარჩიეთ საჭირო დეტალები.",
+    "empty": "კატალოგი შევსების პროცესშია. ასორტიმენტის დასაზუსტებლად დაგვიკავშირდით.",
+    "how": "როგორ შევუკვეთოთ",
+    "step1": "შეარჩიეთ დეტალი",
+    "step2": "მოგვაწოდეთ ზომები",
+    "step3": "დააზუსტეთ ფასი და ვადა",
+    "step1_text": "მოძებნეთ სასურველი პროდუქტი ან მოგვწერეთ მისი აღწერა.",
+    "step2_text": "მიუთითეთ ზომები, მასალა, ფერი და რაოდენობა.",
+    "step3_text": "შეკვეთამდე საწარმოსთან შეათანხმეთ ყველა პირობა.",
+    "contact": "დაგვიკავშირდით",
+    "call": "დარეკვა",
+    "facebook": "Facebook-ზე მოწერა",
+    "location": "თბილისი, გურამიშვილის 188 ე",
+    "all": "ყველა კატეგორია",
+    "search": "პროდუქტის ძიება",
+    "filter": "ძებნა",
+    "details": "დეტალურად",
+    "price_request": "ფასი მოთხოვნით",
+    "material": "მასალა",
+    "dimensions": "ზომები",
+    "thickness": "სისქე",
+    "colors": "ფერები",
+    "back": "კატალოგში დაბრუნება",
+    "specs": "ტექნიკური მონაცემები",
+    "no_results": "პროდუქტი ვერ მოიძებნა.",
+    "footer": "სახურავის აქსესუარების წარმოება",
+    "nav_label": "ენის არჩევა",
+    "page": "გვერდი",
+    "prev": "წინა",
+    "next": "შემდეგი"
+  },
+  "ru": {
+    "brand": "Лимона",
+    "nav_home": "Главная",
+    "nav_products": "Каталог",
+    "nav_contact": "Контакты",
+    "title": "Лимона (LIMONA) | Производство кровельных аксессуаров",
+    "heading": "Производство кровельных аксессуаров",
+    "intro": "Кровельные аксессуары напрямую от производителя. Сообщите нам нужную деталь, размеры и количество.",
+    "eyebrow": "Металлические детали • Тбилиси",
+    "browse": "Смотреть каталог",
+    "quote": "Условия заказа",
+    "featured": "Наша продукция",
+    "catalog_intro": "Просмотрите каталог и выберите необходимые детали.",
+    "empty": "Каталог наполняется. Свяжитесь с нами, чтобы уточнить ассортимент.",
+    "how": "Как сделать заказ",
+    "step1": "Выберите деталь",
+    "step2": "Укажите размеры",
+    "step3": "Уточните цену и сроки",
+    "step1_text": "Найдите изделие или пришлите его описание.",
+    "step2_text": "Укажите размеры, материал, цвет и количество.",
+    "step3_text": "Согласуйте условия с производителем до заказа.",
+    "contact": "Свяжитесь с нами",
+    "call": "Позвонить",
+    "facebook": "Написать в Facebook",
+    "location": "Тбилиси, Гурамишвили 188 Е",
+    "all": "Все категории",
+    "search": "Поиск продукции",
+    "filter": "Найти",
+    "details": "Подробнее",
+    "price_request": "Цена по запросу",
+    "material": "Материал",
+    "dimensions": "Размеры",
+    "thickness": "Толщина",
+    "colors": "Цвета",
+    "back": "Вернуться в каталог",
+    "specs": "Характеристики",
+    "no_results": "Изделия не найдены.",
+    "footer": "Производство кровельных аксессуаров",
+    "nav_label": "Выбор языка",
+    "page": "Страница",
+    "prev": "Назад",
+    "next": "Далее"
+  },
+  "en": {
+    "brand": "LIMONA",
+    "nav_home": "Home",
+    "nav_products": "Products",
+    "nav_contact": "Contact",
+    "title": "LIMONA | Roofing accessories manufacturer",
+    "heading": "Roofing accessories made for your project",
+    "intro": "Roofing accessories directly from the manufacturer. Tell us the part, dimensions and quantity you need.",
+    "eyebrow": "Sheet metal components • Tbilisi",
+    "browse": "Explore products",
+    "quote": "Ordering information",
+    "featured": "Our products",
+    "catalog_intro": "Browse the catalogue and find the components for your project.",
+    "empty": "Our catalogue is being updated. Contact us to confirm availability.",
+    "how": "How to order",
+    "step1": "Choose a component",
+    "step2": "Share your dimensions",
+    "step3": "Confirm price and lead time",
+    "step1_text": "Find the product or send us a description of the part.",
+    "step2_text": "Specify dimensions, material, colour and quantity.",
+    "step3_text": "Confirm the order details directly with the manufacturer.",
+    "contact": "Contact us",
+    "call": "Call us",
+    "facebook": "Message on Facebook",
+    "location": "Tbilisi, 188 E Guramishvili",
+    "all": "All categories",
+    "search": "Search products",
+    "filter": "Search",
+    "details": "View details",
+    "price_request": "Price on request",
+    "material": "Material",
+    "dimensions": "Dimensions",
+    "thickness": "Thickness",
+    "colors": "Colours",
+    "back": "Back to catalogue",
+    "specs": "Specifications",
+    "no_results": "No products found.",
+    "footer": "Roofing accessories manufacturer",
+    "nav_label": "Choose language",
+    "page": "Page",
+    "prev": "Previous",
+    "next": "Next"
+  }
 }
+HOME_PATHS = {"ka": "/", "ru": "/ru/", "en": "/en/"}
+FACEBOOK_URL = "https://www.facebook.com/VakhoRoof"
+PHONE = "+995597772594"
 
 
 def public_url(path):
     return settings.PUBLIC_ORIGIN.rstrip("/") + path
 
 
-@require_safe
-def home(request):
-    language = "ru" if request.path_info == "/ru/" else "ka"
-    response = render(request, "public/home.html", {
-        "language": language,
-        "copy": COPY[language],
-        "canonical": public_url(HOME_PATHS[language]),
-        "ka_url": public_url("/"),
-        "ru_url": public_url("/ru/"),
-        "facebook_url": FACEBOOK_URL,
-        "indexable": settings.PUBLIC_INDEXING_ENABLED,
-    })
-    response.headers["Content-Language"] = language
+def catalogue_path(lang, suffix=""):
+    return HOME_PATHS[lang] + suffix
+
+
+def products():
+    return CatalogueProduct.objects.filter(published=True, category__active=True).select_related("category")
+
+
+def card(product, lang):
+    return {"name": getattr(product, "name_" + lang),
+            "description": getattr(product, "description_" + lang),
+            "category": getattr(product.category, "name_" + lang),
+            "url": catalogue_path(lang, "products/" + product.slug + "/"),
+            "image": product.image_url if product.image_url.startswith("https://") else "",
+            "price": product.price, "material": product.material, "dimensions": product.dimensions,
+            "thickness": product.thickness, "colors": product.colors}
+
+
+def page(request, lang, template, suffix="", title=None, description=None, **extra):
+    copy = COPY[lang]
+    path = catalogue_path(lang, suffix)
+    context = {"language": lang, "copy": copy, "canonical": public_url(path),
+               "title": title or copy["title"], "description": description or copy["intro"],
+               "alternates": [{"lang": code, "path": catalogue_path(code, suffix),
+                               "url": public_url(catalogue_path(code, suffix)), "label": label}
+                              for code, label in (("ka", "ქართული"), ("ru", "Русский"), ("en", "English"))],
+               "default_url": public_url(catalogue_path("ka", suffix)),
+               "home_url": HOME_PATHS[lang], "products_url": catalogue_path(lang, "products/"),
+               "contact_url": HOME_PATHS[lang] + "#contact", "facebook_url": FACEBOOK_URL, "phone": PHONE,
+               "indexable": settings.PUBLIC_INDEXING_ENABLED and not request.GET,
+               **extra}
+    with override(lang):
+        response = render(request, template, context)
+    response.headers["Content-Language"] = lang
+    response.headers["X-Robots-Tag"] = "index, follow" if context["indexable"] else "noindex, follow"
     return response
 
 
 @require_safe
+def home(request, lang="ka"):
+    featured = [] if settings.LIMONA_DEV_MODE else [card(p, lang) for p in products().order_by("-featured", "position", "id")[:6]]
+    return page(request, lang, "public/home.html", cards=featured)
+
+
+@require_safe
+def catalogue(request, lang="ka"):
+    q = request.GET.get("q", "").strip()[:100]
+    category = request.GET.get("category", "")[:50]
+    qs = products()
+    if q:
+        qs = qs.filter(**{"name_" + lang + "__icontains": q})
+    if category:
+        qs = qs.filter(category__slug=category)
+    if settings.LIMONA_DEV_MODE:
+        categories, qs = [], []
+    else:
+        categories = [{"slug": c.slug, "name": getattr(c, "name_" + lang)}
+                      for c in CatalogueCategory.objects.filter(active=True)]
+    pagination = Paginator(qs, 18).get_page(request.GET.get("page"))
+    params = request.GET.copy()
+    params.pop("page", None)
+    return page(request, lang, "public/catalogue.html", "products/",
+                title=COPY[lang]["nav_products"] + " | LIMONA", cards=[card(p, lang) for p in pagination],
+                categories=categories, selected=category, query=q, pagination=pagination,
+                querystring=params.urlencode())
+
+
+@require_safe
+def product(request, slug, lang="ka"):
+    p = get_object_or_404(products(), slug=slug)
+    item = card(p, lang)
+    return page(request, lang, "public/product.html", "products/" + p.slug + "/",
+                title=item["name"] + " | LIMONA", description=item["description"][:160], item=item)
+
+
+@require_safe
 def robots_txt(request):
-    if not settings.PUBLIC_INDEXING_ENABLED:
-        return HttpResponse("User-agent: *\nDisallow: /\n", content_type="text/plain")
-    return HttpResponse(
-        "User-agent: *\nAllow: /\nDisallow: /admin/\n"
-        + f"Sitemap: {public_url('/sitemap.xml')}\n",
-        content_type="text/plain",
-    )
+    body = "User-agent: *\nDisallow: /\n"
+    if settings.PUBLIC_INDEXING_ENABLED:
+        body = "User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: " + public_url("/sitemap.xml") + "\n"
+    return HttpResponse(body, content_type="text/plain")
 
 
 @require_safe
 def sitemap_xml(request):
     root = Element("urlset", {"xmlns": "http://www.sitemaps.org/schemas/sitemap/0.9"})
     if settings.PUBLIC_INDEXING_ENABLED:
-        for path in HOME_PATHS.values():
-            SubElement(SubElement(root, "url"), "loc").text = public_url(path)
-    return HttpResponse(tostring(root, encoding="utf-8", xml_declaration=True),
-                        content_type="application/xml")
+        suffixes = ["", "products/"]
+        suffixes += ["products/" + slug + "/" for slug in products().values_list("slug", flat=True)]
+        for suffix in suffixes:
+            for lang in HOME_PATHS:
+                SubElement(SubElement(root, "url"), "loc").text = public_url(catalogue_path(lang, suffix))
+    return HttpResponse(tostring(root, encoding="utf-8", xml_declaration=True), content_type="application/xml")
 
 
 class PublicIndexingMiddleware:
-    """Never index unfinished translations, private routes, or preview HTML."""
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         response = self.get_response(request)
-        if response.get("Content-Type", "").startswith("text/html"):
-            reviewed = request.path_info in HOME_PATHS.values() and response.status_code == 200
-            if not settings.PUBLIC_INDEXING_ENABLED or not reviewed:
-                response.headers["X-Robots-Tag"] = "noindex, follow"
+        if response.get("Content-Type", "").startswith("text/html") and (
+            not settings.PUBLIC_INDEXING_ENABLED or response.status_code != 200 or not response.has_header("X-Robots-Tag")
+        ):
+            response.headers["X-Robots-Tag"] = "noindex, follow"
         return response

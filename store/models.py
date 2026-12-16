@@ -2,6 +2,8 @@ from django.db import models
 from blog.utils import validate_image_size, compress_and_optimize_image
 from django.utils.text import slugify
 import hashlib
+from django.core.validators import MinValueValidator
+from django.core.exceptions import ValidationError
 
 
 class Category(models.Model):
@@ -113,3 +115,58 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"{self.product.name} x {self.quantity}"
+
+# New manufacturing catalogue; old checkout models are not exposed.
+class CatalogueCategory(models.Model):
+    slug = models.SlugField("მისამართი", unique=True)
+    name_ka = models.CharField("სახელი (KA)", max_length=160)
+    name_ru = models.CharField("სახელი (RU)", max_length=160)
+    name_en = models.CharField("სახელი (EN)", max_length=160)
+    position = models.PositiveIntegerField("რიგი", default=0)
+    active = models.BooleanField("აქტიური", default=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+        verbose_name = "კატეგორია"
+        verbose_name_plural = "კატეგორიები"
+
+    def __str__(self):
+        return self.name_ka
+
+
+class CatalogueProduct(models.Model):
+    category = models.ForeignKey(CatalogueCategory, on_delete=models.PROTECT, verbose_name="კატეგორია")
+    slug = models.SlugField("მისამართი (ლათინურად)", unique=True)
+    name_ka = models.CharField("სახელი (KA)", max_length=160)
+    name_ru = models.CharField("სახელი (RU)", max_length=160)
+    name_en = models.CharField("სახელი (EN)", max_length=160)
+    description_ka = models.TextField("აღწერა (KA)")
+    description_ru = models.TextField("აღწერა (RU)")
+    description_en = models.TextField("აღწერა (EN)")
+    material = models.CharField("მასალა / Material", max_length=160, blank=True)
+    dimensions = models.CharField("ზომები / Dimensions", max_length=160, blank=True)
+    thickness = models.CharField("სისქე / Thickness", max_length=100, blank=True)
+    colors = models.CharField("ფერები / Colors", max_length=160, blank=True)
+    image_url = models.URLField("ფოტოს HTTPS ბმული", max_length=500, blank=True)
+    price = models.DecimalField("ფასი GEL", max_digits=10, decimal_places=2, blank=True, null=True,
+                                validators=[MinValueValidator(0)])
+    featured = models.BooleanField("მთავარ გვერდზე", default=False)
+    published = models.BooleanField("გამოქვეყნებული", default=False)
+    position = models.PositiveIntegerField("რიგი", default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "id"]
+        verbose_name = "პროდუქტი"
+        verbose_name_plural = "პროდუქტები"
+
+    def __str__(self):
+        return self.name_ka
+
+    def clean(self):
+        super().clean()
+        if self.image_url and not self.image_url.startswith("https://"):
+            raise ValidationError({"image_url": "გამოიყენეთ HTTPS ბმული."})
+        if self.published and any(not getattr(self, field).strip() for field in
+                                  ("name_ka", "name_ru", "name_en", "description_ka", "description_ru", "description_en")):
+            raise ValidationError("გამოსაქვეყნებლად შეავსეთ სამივე ენა.")

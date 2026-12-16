@@ -56,7 +56,6 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "roofing.public_seo.PublicIndexingMiddleware",
-    "roofing.legacy_guard.LegacyRouteGuard",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -72,9 +71,8 @@ ROOT_URLCONF = "roofing.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [
-            BASE_DIR / "templates",
-        ],
+        # New public templates live inside installed apps; ignore obsolete global overrides.
+        "DIRS": [],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -119,6 +117,7 @@ LANGUAGE_CODE = "ka"
 LANGUAGES = [
     ("ka", "ქართული"),
     ("ru", "Русский"),
+    ("en", "English"),
 ]
 
 TIME_ZONE = "Asia/Tbilisi"
@@ -176,7 +175,10 @@ DEFAULT_FROM_EMAIL = "webmaster@localhost"
 
 # Session configuration
 
-SESSION_COOKIE_AGE = 36000004
+SESSION_COOKIE_AGE = 86400
+SESSION_COOKIE_SECURE = bool(os.environ.get("VERCEL"))
+CSRF_COOKIE_SECURE = bool(os.environ.get("VERCEL"))
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 
 STRIPE_SECRET_KEY = ""

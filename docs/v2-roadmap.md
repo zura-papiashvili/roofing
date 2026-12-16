@@ -25,3 +25,9 @@ First increment: Georgian default homepage, Russian homepage, stable canonical U
 - As requested, use the existing Europe Supabase postgres login, like Leline. Set DATABASE_URL in Vercel Production with SSL and the session pooler, selecting the limona database (not leline or postgres). The shared postgres role is privileged across databases; application guards reduce accidental cross-database connections but do not provide database-level role isolation. Keep credentials server-side.
 - LIMONA_DEV_MODE=true permits a static development landing when DATABASE_URL is absent. No persistence in this mode; indexing stays disabled. After credentials are set and verified, set LIMONA_DEV_MODE=false. Production migrations validate the Vercel project, main branch, configured and connected database and role; preview never migrates.
 - Build hook is scripts/vercel_migrate.py, framework django, region fra1, Python 3.12, Git auto-deploy main only. Storage, Stripe and email remain unconfigured until independent integration is set up.
+
+## Catalogue v1
+- Georgian default, Russian /ru/, English /en/. One catalogue with required translations in all three languages; drafts and inactive categories excluded from public pages and sitemap.
+- New catalogue models and independent authenticated Django admin at /admin/. Old shop and blog URLs removed, old tables retained untouched. Staff login needs a superuser created securely via manage.py createsuperuser against the verified limona database.
+- Price optional in GEL, images use verified HTTPS URLs until independent Supabase Storage is configured. No fake products or prices. Technical fields are shared and intended for language-neutral values or codes.
+- First-party analytics, quote form/configurator, persistent media uploads and final domain remain next increments. Indexing stays off during development.

@@ -1,48 +1,55 @@
-from django.test import SimpleTestCase, override_settings
+from django.test import TestCase, override_settings
+from django.contrib.auth import get_user_model
+from store.models import CatalogueCategory, CatalogueProduct
 
 
-@override_settings(PUBLIC_ORIGIN="https://roofing.example", PUBLIC_INDEXING_ENABLED=True,
-                   LEGACY_ROUTES_ENABLED=False)
-class PublicSeoTests(SimpleTestCase):
-    def test_georgian_default_even_with_russian_browser(self):
-        response = self.client.get("/", HTTP_ACCEPT_LANGUAGE="ru")
-        self.assertContains(response, '<html lang="ka">')
-        self.assertContains(response, "სახურავის აქსესუარების წარმოება")
-        self.assertContains(response, 'rel="canonical" href="https://roofing.example/"')
-        self.assertContains(response, 'hreflang="ru" href="https://roofing.example/ru/"')
-        self.assertNotIn("X-Robots-Tag", response.headers)
+@override_settings(PUBLIC_ORIGIN="https://roofing.example", PUBLIC_INDEXING_ENABLED=True, LIMONA_DEV_MODE=False)
+class PublicSeoTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        category = CatalogueCategory.objects.create(slug="test", name_ka="კატეგორია", name_ru="Категория", name_en="Category")
+        for slug, published in (("visible", True), ("draft", False)):
+            CatalogueProduct.objects.create(category=category, slug=slug, name_ka="დეტალი", name_ru="Деталь", name_en="Component", description_ka="აღწერა", description_ru="Описание", description_en="Description", published=published, featured=True)
 
-    def test_russian_has_own_canonical(self):
-        response = self.client.get("/ru/", HTTP_ACCEPT_LANGUAGE="ka")
-        self.assertContains(response, '<html lang="ru">')
-        self.assertContains(response, "Производство кровельных аксессуаров")
-        self.assertContains(response, 'rel="canonical" href="https://roofing.example/ru/"')
-        self.assertContains(response, 'hreflang="ka" href="https://roofing.example/"')
-
-    def test_brand_is_localized_and_existing_facebook_link_preserved(self):
-        for path, brand in (("/", "ლიმონა"), ("/ru/", "Лимона")):
-            response = self.client.get(path)
-            self.assertContains(response, brand)
-            self.assertContains(response, 'property="og:site_name" content="LIMONA"')
+    def test_languages_and_canonical(self):
+        for lang, prefix, name in (("ka", "/", "ლიმონა"), ("ru", "/ru/", "Лимона"), ("en", "/en/", "LIMONA")):
+            response = self.client.get(prefix, HTTP_ACCEPT_LANGUAGE="ru")
+            self.assertContains(response, f'<html lang="{lang}">')
+            self.assertContains(response, name)
+            self.assertContains(response, f'rel="canonical" href="https://roofing.example{prefix}"')
+            for code, path in (("ka", "/"), ("ru", "/ru/"), ("en", "/en/")):
+                self.assertContains(response, f'hreflang="{code}" href="https://roofing.example{path}"')
             self.assertContains(response, "https://www.facebook.com/VakhoRoof")
+            self.assertEqual(response.headers["X-Robots-Tag"], "index, follow")
 
-    def test_sitemap_only_reviewed_pages(self):
+    def test_catalogue_and_product_localization(self):
+        for prefix, name in (("/", "დეტალი"), ("/ru/", "Деталь"), ("/en/", "Component")):
+            self.assertContains(self.client.get(prefix + "products/"), name)
+            detail = self.client.get(prefix + "products/visible/")
+            self.assertContains(detail, name)
+            self.assertContains(detail, 'href="https://roofing.example/en/products/visible/"')
+            self.assertEqual(self.client.get(prefix + "products/draft/").status_code, 404)
+        self.assertContains(self.client.get("/en/products/?q=unmatched"), "No products found.")
+        self.assertEqual(self.client.get("/en/products/?q=Component").headers["X-Robots-Tag"], "noindex, follow")
+
+    def test_sitemap_only_published(self):
         response = self.client.get("/sitemap.xml")
-        self.assertContains(response, "<loc>https://roofing.example/</loc>")
-        self.assertContains(response, "<loc>https://roofing.example/ru/</loc>")
-        self.assertNotContains(response, "/store/")
-        self.assertContains(self.client.get("/robots.txt"), "Sitemap: https://roofing.example/sitemap.xml")
+        self.assertContains(response, "<loc>https://roofing.example/en/products/visible/</loc>")
+        self.assertNotContains(response, "/draft/")
+        self.assertNotContains(response, "/admin/")
 
     @override_settings(PUBLIC_INDEXING_ENABLED=False)
-    def test_preview_is_not_indexed(self):
+    def test_preview_noindex(self):
         self.assertEqual(self.client.get("/").headers["X-Robots-Tag"], "noindex, follow")
         self.assertContains(self.client.get("/robots.txt"), "Disallow: /")
         self.assertNotContains(self.client.get("/sitemap.xml"), "<loc>")
 
-    def test_legacy_payment_and_admin_routes_disabled(self):
-        for path in ("/store/", "/store/checkout/", "/store/checkout/create-payment-intent/",
-                     "/admin/", "/legacy/", "/restricted/"):
-            response = self.client.get(path)
-            self.assertEqual(response.status_code, 404)
-            self.assertEqual(response.headers["X-Robots-Tag"], "noindex")
-        self.assertEqual(self.client.post("/store/checkout/create-payment-intent/").status_code, 404)
+    def test_admin_and_legacy(self):
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
+        self.assertEqual(self.client.get("/admin/login/").headers["X-Robots-Tag"], "noindex, follow")
+        user = get_user_model().objects.create_superuser("testadmin", password="test-password")
+        self.client.force_login(user)
+        self.assertContains(self.client.get("/admin/"), "LIMONA")
+        self.assertEqual(self.client.get("/admin/store/catalogueproduct/").status_code, 200)
+        for path in ("/store/", "/store/checkout/", "/legacy/", "/restricted/"):
+            self.assertEqual(self.client.get(path).status_code, 404)
