@@ -203,3 +203,23 @@ class QuoteRequest(models.Model):
 
     def __str__(self):
         return f"#{self.pk} — {self.product_name or 'ინდივიდუალური დეტალი'}"
+
+
+# Private questionnaire; never publishes unverified answers to the catalogue.
+import uuid
+
+class CraftsmanSurvey(models.Model):
+    label = models.CharField("ვისთვისაა", max_length=120, default="ხელოსანი")
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    active = models.BooleanField("ბმული აქტიურია", default=True)
+    answers = models.JSONField(default=dict, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    submitted_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = "ხელოსნის კითხვარი"
+        verbose_name_plural = "ხელოსნის კითხვარები"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.label

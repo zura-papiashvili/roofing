@@ -48,3 +48,34 @@ class QuoteAdmin(admin.ModelAdmin):
     fields = readonly_fields + ("status","quoted_price","staff_note")
     def has_add_permission(self, request):
         return False
+
+
+from django.conf import settings
+from django.urls import reverse
+from django.utils.html import format_html, format_html_join
+from .models import CraftsmanSurvey
+
+@admin.register(CraftsmanSurvey, site=catalogue_admin)
+class CraftsmanSurveyAdmin(admin.ModelAdmin):
+    list_display = ("label", "active", "created_at", "submitted_at", "survey_link")
+    readonly_fields = ("created_at", "submitted_at", "survey_link", "answer_summary")
+    fields = ("label", "active", "survey_link", "created_at", "submitted_at", "answer_summary")
+
+    @admin.display(description="ხელოსნის ბმული")
+    def survey_link(self, obj):
+        if not obj or not obj.pk:
+            return "შეინახეთ კითხვარი ბმულის მისაღებად."
+        url = settings.PUBLIC_ORIGIN + reverse("craftsman_survey", kwargs={"token":obj.token})
+        return format_html('<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>', url, url)
+
+    @admin.display(description="შევსებული პასუხები")
+    def answer_summary(self, obj):
+        if not obj or not obj.submitted_at:
+            return "ჯერ არ შევსებულა"
+        from roofing.craftsman_survey import EXTRA
+        data = obj.answers
+        rows = [(p["name"], (p["meter"]+" ₾" if p["meter"] else "—"), (p["piece"]+" ₾" if p["piece"] else "—"), p["note"]) for p in data.get("products", [])]
+        table = format_html_join("", "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>", rows)
+        extra = [("მასალა", ", ".join(data.get("materials",[]))), ("მომსახურება", ", ".join(data.get("services",[])))] + [(label, data.get(k,"")) for k,label in EXTRA.items()]
+        details = format_html_join("", "<p><strong>{}</strong>: {}</p>", ((k,v) for k,v in extra if v))
+        return format_html('<table><thead><tr><th>ნაწარმი</th><th>მეტრი</th><th>ცალი</th><th>შენიშვნა</th></tr></thead><tbody>{}</tbody></table>{}', table, details)
