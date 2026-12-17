@@ -5,8 +5,35 @@
   const form=document.getElementById("limona-analytics");
   const token=form.querySelector("[name=csrfmiddlewaretoken]").value;
   const page="{{ analytics_page }}", lang="{{ language }}";
+  // Coarse source only: no campaign names, raw URLs, identifiers or search terms are sent.
+  function acquisition(){
+    const known=["unknown","direct","google","google_ads","facebook","meta_ads","instagram","bing","referral","other"];
+    const params=new URLSearchParams(location.search);
+    const utm=(params.get("utm_source")||"").trim().toLowerCase(), medium=(params.get("utm_medium")||"").trim().toLowerCase();
+    const paid=["cpc","ppc","paid","paid_search","paid_social","paid-social","cpm"].includes(medium);
+    let source="";
+    if(params.has("gclid")||params.has("gbraid")||params.has("wbraid")) source="google_ads";
+    else if(utm==="google") source=paid?"google_ads":"google";
+    else if(["facebook","fb","meta","instagram","ig"].includes(utm)) source=paid?"meta_ads":(["instagram","ig"].includes(utm)?"instagram":"facebook");
+    else if(utm==="bing") source="bing";
+    else if(utm) source="other";
+    if(!source && document.referrer){
+      try{
+        const ref=new URL(document.referrer), host=ref.hostname.toLowerCase();
+        if(ref.origin!==location.origin){
+          source=/^(?:[a-z0-9-]+\.)*google\.[a-z]{2,}(?:\.[a-z]{2,})?$/.test(host)?"google":/(^|\.)facebook\.com$/.test(host)?"facebook":/(^|\.)instagram\.com$/.test(host)?"instagram":/(^|\.)bing\.com$/.test(host)?"bing":"referral";
+        }
+      }catch(e){}
+    }
+    try{
+      if(source)sessionStorage.setItem("limona_source",source);
+      else {const saved=sessionStorage.getItem("limona_source");source=known.includes(saved)?saved:"direct";sessionStorage.setItem("limona_source",source);}
+    }catch(e){source=source||"direct";}
+    return source;
+  }
+  const source=acquisition();
   function track(event){
-    const data=new URLSearchParams({event:event,page:page,lang:lang,csrfmiddlewaretoken:token});
+    const data=new URLSearchParams({event:event,page:page,lang:lang,source:source,csrfmiddlewaretoken:token});
     if(navigator.sendBeacon && navigator.sendBeacon("{% url 'public_analytics' %}",data))return;
     fetch("{% url 'public_analytics' %}",{method:"POST",body:data,credentials:"same-origin",keepalive:true}).catch(()=>{});
   }

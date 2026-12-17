@@ -8,9 +8,9 @@ import hashlib
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_safe
 from django.utils.translation import override
-from store.models import CatalogueCategory, CatalogueProduct
+from store.models import CatalogueCategory, CatalogueProduct, CataloguePhoto
 from store.configurator import configuration
-from django.db.models import Case, When, Value, BooleanField
+from django.db.models import Case, When, Value, BooleanField, OuterRef, Subquery
 
 COPY = {
   "ka": {
@@ -322,16 +322,17 @@ def catalogue_path(lang, suffix=""):
 
 
 def products():
-    return CatalogueProduct.objects.filter(published=True, category__active=True).select_related("category").defer("photo_data").annotate(has_uploaded_photo=Case(When(photo_data=b"", then=Value(False)), default=Value(True), output_field=BooleanField()))
+    return CatalogueProduct.objects.filter(published=True, category__active=True).select_related("category").defer("photo_data").annotate(has_uploaded_photo=Case(When(photo_data=b"", then=Value(False)), default=Value(True), output_field=BooleanField()), first_gallery_id=Subquery(CataloguePhoto.objects.filter(product_id=OuterRef("pk")).order_by("position", "id").values("id")[:1]))
 
 
 def card(product, lang):
     return {"name": getattr(product, "name_" + lang),
             "description": getattr(product, "description_" + lang),
             "category": getattr(product.category, "name_" + lang),
+            "category_url": catalogue_path(lang, "categories/" + product.category.slug + "/"),
             "url": catalogue_path(lang, "products/" + product.slug + "/"),
             "quote_url": catalogue_path(lang, "quote/" + product.slug + "/"),
-            "image": "/photos/" + product.slug + "/" if product.has_uploaded_photo else (product.image_url if product.image_url.startswith("https://") else ""),
+            "image": "/photos/" + product.slug + "/" if product.has_uploaded_photo else (product.image_url if product.image_url.startswith("https://") else ("/gallery-photo/" + str(product.first_gallery_id) + "/" if product.first_gallery_id else "")),
             "price": product.price, "price_per_meter": product.price_per_meter, "price_per_piece": product.price_per_piece, "material": product.material, "dimensions": product.dimensions,
             "thickness": product.thickness, "colors": product.colors}
 
@@ -360,10 +361,45 @@ def page(request, lang, template, suffix="", title=None, description=None, **ext
     return response
 
 
+CATEGORY_COPY = {
+    "ka": {"category_heading": "პროდუქციის კატეგორიები", "gallery_heading": "პროდუქტის ფოტოები", "category_intro": "დაათვალიერეთ კატეგორიის ნაწარმი. ზომები, მასალა და ფასები დააზუსტეთ საწარმოსთან."},
+    "ru": {"category_heading": "Категории продукции", "gallery_heading": "Фотографии изделия", "category_intro": "Посмотрите изделия этой категории. Уточните размеры, материал и цены у производителя."},
+    "en": {"category_heading": "Product categories", "gallery_heading": "Product photos", "category_intro": "Explore components in this category. Confirm dimensions, materials and prices with the workshop."},
+}
+for lang, category_copy in CATEGORY_COPY.items():
+    COPY[lang].update(category_copy)
+
+
+CATEGORY_DESCRIPTIONS = {
+    "roof-details": {
+        "ka": "სახურავის კეხის, კანტების, შიდა კუთხეებისა და სხვა თუნუქის დეტალების კატალოგი. კონკრეტული ნაწარმის ფორმა და ზომები სახურავის კონსტრუქციის მიხედვით შეათანხმეთ საწარმოსთან.",
+        "ru": "Каталог кровельных коньков, планок, ендов и других деталей из листового металла. Форму и размеры конкретного изделия согласуйте с учётом конструкции кровли.",
+        "en": "Explore roof ridge flashings, edge trims, valley flashings and other sheet metal components. Confirm the shape and dimensions of each available product for your roof.",
+    },
+    "rainwater": {
+        "ka": "წყალსაწრეტი სისტემების დეტალები — საწვიმარი ღარები, ჩამოსაშვები მილები და მათი შემაერთებელი ნაწარმი. შეამოწმეთ კატალოგში არსებული პროდუქცია და დააზუსტეთ საჭირო ზომები.",
+        "ru": "Элементы водосточной системы: жёлоба, трубы и соединительные детали. Проверьте доступные изделия в каталоге и уточните нужные размеры.",
+        "en": "Rainwater drainage components, including gutters, downpipes and fittings. Check the available catalogue products and confirm the dimensions you need.",
+    },
+    "other-metal": {
+        "ka": "სხვადასხვა დანიშნულების თუნუქის დეტალები, მათ შორის რაფებისა და დამფარავი ელემენტების ტიპები. კონკრეტული ნაწარმისა და ინდივიდუალური ფორმის დამზადების შესაძლებლობა დააზუსტეთ საწარმოსთან.",
+        "ru": "Детали из листового металла различного назначения, включая типы отливов и защитных элементов. Уточните наличие изделий и возможность изготовления по индивидуальному эскизу.",
+        "en": "Sheet metal components for different applications, including types of sills and protective covers. Confirm available products and custom fabrication feasibility with the workshop.",
+    },
+}
+
+
+def public_categories(lang):
+    if settings.LIMONA_DEV_MODE:
+        return []
+    return [{"slug": c.slug, "name": getattr(c, "name_" + lang), "url": catalogue_path(lang, "categories/" + c.slug + "/")}
+            for c in CatalogueCategory.objects.filter(active=True, catalogueproduct__published=True).distinct()]
+
+
 @require_safe
 def home(request, lang="ka"):
     featured = [] if settings.LIMONA_DEV_MODE else [card(p, lang) for p in products().order_by("-featured", "position", "id")[:6]]
-    return page(request, lang, "public/home.html", cards=featured)
+    return page(request, lang, "public/home.html", cards=featured, category_links=public_categories(lang))
 
 
 @require_safe
@@ -385,17 +421,35 @@ def catalogue(request, lang="ka"):
     params.pop("page", None)
     return page(request, lang, "public/catalogue.html", "products/",
                 title=COPY[lang]["catalog_title"], description=COPY[lang]["catalog_description"], cards=[card(p, lang) for p in pagination],
-                categories=categories, selected=category, query=q, pagination=pagination,
+                categories=categories, category_links=public_categories(lang), selected=category, query=q, pagination=pagination,
                 indexable=settings.PUBLIC_INDEXING_ENABLED and not request.GET and bool(pagination.paginator.count),
                 querystring=params.urlencode())
+
+
+@require_safe
+def category_page(request, slug, lang="ka"):
+    if settings.LIMONA_DEV_MODE:
+        raise Http404
+    category = get_object_or_404(CatalogueCategory.objects.filter(active=True, catalogueproduct__published=True).distinct(), slug=slug)
+    name = getattr(category, "name_" + lang)
+    description = getattr(category, "description_" + lang).strip() or CATEGORY_DESCRIPTIONS.get(slug, {}).get(lang) or COPY[lang]["category_intro"]
+    pagination = Paginator(products().filter(category=category), 18).get_page(request.GET.get("page"))
+    return page(request, lang, "public/category.html", "categories/" + slug + "/",
+                title=name + " | LIMONA", description=(name + ". " + description)[:160],
+                category_name=name, category_description=description,
+                cards=[card(p,lang) for p in pagination], pagination=pagination,
+                analytics_page="catalogue", category_links=public_categories(lang))
 
 
 @require_safe
 def product(request, slug, lang="ka"):
     p = get_object_or_404(products(), slug=slug)
     item = card(p, lang)
+    gallery = [{"url": "/gallery-photo/" + str(photo.pk) + "/", "alt": getattr(photo, "alt_" + lang) or item["name"]}
+               for photo in p.gallery.defer("photo_data").all()[:12]]
+    gallery = [photo for photo in gallery if photo["url"] != item["image"]]
     return page(request, lang, "public/product.html", "products/" + p.slug + "/",
-                title=item["name"] + " | LIMONA", description=item["description"][:160], item=item, profile=p.profile, profile_dimensions=configuration(p, lang))
+                title=item["name"] + " | LIMONA", description=item["description"][:160], item=item, gallery=gallery, profile=p.profile, profile_dimensions=configuration(p, lang))
 
 
 @require_safe
@@ -412,6 +466,7 @@ def sitemap_xml(request):
     if settings.PUBLIC_INDEXING_ENABLED:
         suffixes = [""] + (["products/"] if products().exists() else [])
         suffixes += ["products/" + slug + "/" for slug in products().values_list("slug", flat=True)]
+        suffixes += ["categories/" + slug + "/" for slug in CatalogueCategory.objects.filter(active=True, catalogueproduct__published=True).order_by().values_list("slug", flat=True).distinct()]
         for suffix in suffixes:
             for lang in HOME_PATHS:
                 SubElement(SubElement(root, "url"), "loc").text = public_url(catalogue_path(lang, suffix))
@@ -438,6 +493,22 @@ def photo(request, slug):
     if settings.LIMONA_DEV_MODE:
         raise Http404
     item = get_object_or_404(CatalogueProduct.objects.filter(published=True, category__active=True).only("photo_data"), slug=slug)
+    if not item.photo_data:
+        raise Http404
+    data = bytes(item.photo_data)
+    etag = quote_etag(hashlib.sha256(data).hexdigest())
+    response = HttpResponseNotModified() if request.headers.get("If-None-Match") == etag else HttpResponse(data, content_type="image/jpeg")
+    response["ETag"] = etag
+    response["Cache-Control"] = "public, max-age=300"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@require_safe
+def gallery_photo(request, photo_id):
+    if settings.LIMONA_DEV_MODE:
+        raise Http404
+    item = get_object_or_404(CataloguePhoto.objects.filter(product__published=True, product__category__active=True).only("photo_data"), pk=photo_id)
     if not item.photo_data:
         raise Http404
     data = bytes(item.photo_data)

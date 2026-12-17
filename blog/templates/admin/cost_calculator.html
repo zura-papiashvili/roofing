@@ -1,0 +1,14 @@
+{% extends "admin/base_site.html" %}{% block content %}
+<div style="max-width:850px"><p>შეიყვანეთ რეალური შესყიდვის ფასები. მონაცემები არ ინახება და არ ქვეყნდება.</p>
+<form method="post">{% csrf_token %}<fieldset class="module aligned">{% for field in form %}<div class="form-row"><div>{{ field.label_tag }} {{ field }} {{ field.errors }}</div></div>{% endfor %}</fieldset><div class="submit-row"><input type="submit" value="გამოთვლა"></div></form>
+{% if result %}<h2>საორიენტაციო შედეგი</h2><table><tbody>
+<tr><th>მასალის ხარჯი მეტრზე</th><td>{{ result.material }} ₾</td></tr>
+<tr><th>სრული თვითღირებულება მეტრზე</th><td>{{ result.cost }} ₾</td></tr>
+<tr><th>გასაყიდი ფასი მეტრზე</th><td><strong>{{ result.price }} ₾</strong></td></tr>
+<tr><th>საერთო სიგრძე</th><td>{{ result.meters }} მ</td></tr>
+<tr><th>ჯამური თვითღირებულება</th><td>{{ result.total_cost }} ₾</td></tr>
+<tr><th>ჯამური გასაყიდი ფასი</th><td>{{ result.total_price }} ₾</td></tr>
+<tr><th>საერთო სხვაობა</th><td>{{ result.gross_profit }} ₾</td></tr>
+</tbody></table>{% endif %}
+<p>მარჟა ითვლება გაყიდვის ფასიდან. მეტრის გასაყიდი ფასი მრგვალდება ზემოთ თეთრამდე. გადასახადები, მოხრის დანამატი და დაუთვლელი ხარჯები ცალკე გაითვალისწინეთ.</p></div>
+{% endblock %}

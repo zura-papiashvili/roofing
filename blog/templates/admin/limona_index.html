@@ -10,9 +10,12 @@
 <a class="limona-link" href="{% url 'limona_admin:store_quoterequest_changelist' %}">ყველა მოთხოვნა →</a>
 {% endif %}
 {% if orders %}<h2>საწარმოს შეკვეთები</h2><div class="limona-grid"><div class="limona-kpi">მიმდინარე<strong>{{ orders.open }}</strong></div><div class="limona-kpi">მზადაა<strong>{{ orders.ready }}</strong></div><div class="limona-kpi">ვადაგადაცილებულია<strong>{{ orders.overdue }}</strong></div></div><a class="limona-link" href="{% url 'limona_admin:store_workshoporder_changelist' %}">ყველა შეკვეთა →</a>{% endif %}
+{% if perms.store.change_workshoporder %}<a class="button limona-link" href="{% url 'limona_admin:cost_calculator' %}">თვითღირებულების კალკულატორი</a>{% endif %}
 {% if perms.store.add_workshoporder %}<a class="button limona-link" href="{% url 'limona_admin:store_workshoporder_add' %}">+ ახალი შეკვეთა</a>{% endif %}
 {% if visits %}<h2>ადგილზე ვიზიტები — ბოლო 30 დღე</h2><div class="limona-grid"><div class="limona-kpi">მოსული კლიენტები<strong>{{ visits.total }}</strong></div><div class="limona-kpi">შეკვეთა გააფორმა<strong>{{ visits.ordered }}</strong></div></div>{% endif %}
 {% if perms.store.add_workshopvisit %}<a class="button limona-link" href="{% url 'limona_admin:store_workshopvisit_add' %}">+ ადგილზე მოსული კლიენტი</a>{% endif %}
+{% if visit_sources %}<h2>საწარმოში მოსული კლიენტების წყაროები — 30 დღე</h2><div style="overflow-x:auto"><table><thead><tr><th>წყარო</th><th>ვიზიტები</th><th>შეკვეთები</th><th>კონვერსია</th></tr></thead><tbody>{% for row in visit_sources %}<tr><td>{{ row.label }}</td><td>{{ row.visits }}</td><td>{{ row.orders }}</td><td>{{ row.rate }}%</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if web_sources %}<h2>საიტის მოზიდვის წყაროები — 30 დღე</h2><p>ჯამური მოქმედებები, არა უნიკალური მომხმარებლები ან რეალური ზარები.</p><div style="overflow-x:auto"><table><thead><tr><th>წყარო</th><th>გვერდის ნახვები</th><th>დარეკვის ღილაკი</th><th>რუკა</th><th>Facebook</th></tr></thead><tbody>{% for row in web_sources %}<tr><td>{{ row.label }}</td><td>{{ row.views }}</td><td>{{ row.calls }}</td><td>{{ row.maps }}</td><td>{{ row.facebook }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
 {% if analytics %}<h2>ბოლო 30 დღის მოქმედებები</h2><div class="limona-grid">{% for item in analytics %}<div class="limona-kpi">{{ item.label }}<strong>{{ item.value }}</strong></div>{% endfor %}</div><a class="limona-link" href="{% url 'limona_admin:store_dailypublicevent_changelist' %}">სრული სტატისტიკა →</a>{% endif %}
 </div>{{ block.super }}
 {% endblock %}

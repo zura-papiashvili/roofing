@@ -1,0 +1,1 @@
+{% if category_links %}<section style="margin:20px 0"><h2>{{ copy.category_heading }}</h2><nav class="actions" aria-label="{{ copy.category_heading }}">{% for category in category_links %}<a class="btn alt" href="{{ category.url }}"{% if category.name == category_name %} aria-current="page"{% endif %}>{{ category.name }}</a>{% endfor %}</nav></section>{% endif %}
