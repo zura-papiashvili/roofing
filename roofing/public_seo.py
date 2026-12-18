@@ -306,7 +306,11 @@ for lang, estimate_copy in ESTIMATE_COPY.items():
     COPY[lang].update(estimate_copy)
 
 from urllib.parse import urlencode
-MAPS_URL = "https://www.google.com/maps/search/?" + urlencode({"api":1,"query":"თბილისი, გურამიშვილის 188 ე, საქართველო"})
+MAPS_URL = "https://www.google.com/maps/search/?" + urlencode({
+    "api": 1,
+    "query": "სახურავის აქსესუარები, გურამიშვილის 188 ე, თბილისი, საქართველო",
+    "query_place_id": "ChIJrQXzX0SP5ggRrnRgnQyRDfU",
+})
 
 HOME_PATHS = {"ka": "/", "ru": "/ru/", "en": "/en/"}
 FACEBOOK_URL = "https://www.facebook.com/VakhoRoof"

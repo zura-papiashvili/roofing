@@ -98,6 +98,16 @@ class PublicSeoTests(TestCase):
         self.assertContains(detail, "₾ / m")
         self.assertContains(detail, "₾ / piece")
 
+    def test_maps_link_uses_exact_workshop_place_id(self):
+        from urllib.parse import parse_qs, urlparse
+        from .public_seo import MAPS_URL
+        params = parse_qs(urlparse(MAPS_URL).query)
+        self.assertEqual(params["api"], ["1"])
+        self.assertEqual(params["query_place_id"], ["ChIJrQXzX0SP5ggRrnRgnQyRDfU"])
+        self.assertIn("გურამიშვილის 188 ე", params["query"][0])
+        for path in ("/", "/ru/", "/en/", "/products/visible/"):
+            self.assertContains(self.client.get(path), MAPS_URL.replace("&", "&amp;"))
+
     def test_manual_workshop_visit(self):
         from store.models import WorkshopVisit
         self.client.force_login(get_user_model().objects.create_user("visitor_staff", is_staff=True))
