@@ -13,6 +13,7 @@ from .notifications import notify_quote
 from .sheet_calculator import quote_initial
 from store.models import QuoteRequest, Customer
 from store.configurator import configuration
+from store.sheets import SWATCHES
 
 COPY = {
   "ka": {
@@ -125,6 +126,12 @@ def quote(request, lang="ka", slug=None):
     product = get_object_or_404(products(), slug=slug) if slug else None
     product_name = getattr(product, "name_" + lang) if product else ""
     initial = quote_initial(request.GET, product, lang) if request.method == "GET" else {}
+    if request.method == "GET":
+        colour = request.GET.get("preview_color", "")
+        if colour in SWATCHES and "color" not in initial:
+            initial["color"] = ("RAL " + colour) if colour != "-" else {"ka": "მოთუთიებული", "ru": "Оцинкованный", "en": "Galvanised"}[lang]
+        if product is None and request.GET.get("roof_details"):
+            initial["details"] = request.GET["roof_details"][:2000]
     form = QuoteForm(request.POST if request.method == "POST" else None, lang=lang, product=product, initial=initial)
     message = ""
     saved = request.session.pop("quote_success", False) if request.method == "GET" and enabled else False

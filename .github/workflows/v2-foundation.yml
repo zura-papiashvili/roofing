@@ -20,3 +20,4 @@ jobs:
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py test roofing.test_public_seo roofing.test_database_identity roofing.test_quotes roofing.test_sheet_calculator roofing.test_craftsman_survey roofing.test_admin_setup roofing.test_mcp
+      - run: node scripts/test_roof_engine.cjs
