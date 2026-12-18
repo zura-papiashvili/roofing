@@ -32,6 +32,27 @@ class PublicSeoTests(TestCase):
         self.assertContains(self.client.get("/en/products/?q=unmatched"), "No products found.")
         self.assertEqual(self.client.get("/en/products/?q=Component").headers["X-Robots-Tag"], "noindex, follow")
 
+    def test_roof_builder_and_technical_preview(self):
+        from decimal import Decimal
+        CatalogueProduct.objects.filter(slug="visible").update(price_per_meter=Decimal("7.50"))
+        for prefix in ("/", "/ru/", "/en/"):
+            detail = self.client.get(prefix + "products/visible/")
+            self.assertContains(detail, 'data-tech-product="visible"')
+            self.assertContains(detail, 'data-tech-color="3005"')
+            self.assertContains(detail, 'data-product-quote=')
+            builder = self.client.get(prefix + "roof-builder/")
+            self.assertContains(builder, 'id="rb-canvas"')
+            self.assertContains(builder, 'id="roof-builder-config"')
+            self.assertContains(builder, 'value="hip"')
+            self.assertContains(builder, 'value="cross"')
+            self.assertEqual(builder.context["config"]["products"][0]["meter"], "7.50")
+            self.assertNotIn("draft", [p["slug"] for p in builder.context["config"]["products"]])
+        self.assertContains(self.client.get("/sitemap.xml"), "/en/roof-builder/")
+        response = self.client.get("/quote/", {"roof_details": "Roof 10 x 8 m"})
+        self.assertEqual(response.context["form"].initial["details"], "Roof 10 x 8 m")
+        response = self.client.get("/en/quote/visible/", {"preview_color": "3005"})
+        self.assertEqual(response.context["form"].initial["color"], "RAL 3005")
+
     def test_sitemap_only_published(self):
         response = self.client.get("/sitemap.xml")
         self.assertContains(response, "<loc>https://roofing.example/en/products/visible/</loc>")

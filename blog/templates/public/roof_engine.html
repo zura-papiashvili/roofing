@@ -1,0 +1,166 @@
+<script>
+/* Isometric mesh renderer. No network dependencies; shared by catalogue and roof builder. */
+(function () {
+"use strict";
+const add=(a,b)=>a.map((v,i)=>v+b[i]), sub=(a,b)=>a.map((v,i)=>v-b[i]), mul=(a,n)=>a.map(v=>v*n);
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(...a), unit=a=>mul(a,1/(len(a)||1)), distance=(a,b)=>len(sub(a,b));
+const face=(mesh,p,c,edge=true)=>mesh.push({p,c,edge});
+function sheet(mesh,profile,length,c,offset=[0,0,0],angle=0){
+  const map=(x,[z,y])=>add([x*Math.cos(angle)-z*Math.sin(angle),y,x*Math.sin(angle)+z*Math.cos(angle)],offset);
+  for(let i=1;i<profile.length;i++)face(mesh,[map(-length/2,profile[i-1]),map(length/2,profile[i-1]),map(length/2,profile[i]),map(-length/2,profile[i])],c);
+}
+function box(mesh,a,b,c,edge=true){
+  const [x,y,z]=a,[X,Y,Z]=b,p=[[x,y,z],[X,y,z],[X,y,Z],[x,y,Z],[x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z]];
+  [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]].forEach(ids=>face(mesh,ids.map(i=>p[i]),c,edge));
+}
+function tube(mesh,a,b,r,c,{sides=16,half=false,cap=false}={}){
+ const v=unit(sub(b,a)),u=unit(cross(v,Math.abs(v[1])>.94?[1,0,0]:[0,1,0])),w=cross(v,u);
+ const start=half?Math.PI:0,span=half?Math.PI:2*Math.PI;
+ const point=(p,i)=>add(p,add(mul(u,r*Math.cos(start+span*i/sides)),mul(w,r*Math.sin(start+span*i/sides))));
+ for(let i=0;i<sides;i++)face(mesh,[point(a,i),point(a,i+1),point(b,i+1),point(b,i)],c,false);
+ if(cap){face(mesh,Array.from({length:sides},(_,i)=>point(a,i)),c);face(mesh,Array.from({length:sides},(_,i)=>point(b,i)),c);}
+}
+function roundProfile(r=0.6,n=16){return Array.from({length:n+1},(_,i)=>{const t=Math.PI*i/n;return [-r*Math.cos(t),-r*Math.sin(t)]});}
+function shell(mesh,profile,a,b,c){
+ const v=unit(sub(b,a)),u=unit(cross(v,Math.abs(v[1])>.95?[0,0,1]:[0,1,0])),w=unit(cross(u,v));
+ const point=(p,[z,y])=>add(p,add(mul(u,z),mul(w,y)));
+ for(let i=1;i<profile.length;i++)face(mesh,[point(a,profile[i-1]),point(b,profile[i-1]),point(b,profile[i]),point(a,profile[i])],c,true);
+}
+function cone(mesh,a,b,r1,r2,c,sides=16){
+ const v=unit(sub(b,a)),u=unit(cross(v,Math.abs(v[1])>.94?[1,0,0]:[0,1,0])),w=cross(v,u);
+ const at=(p,r,i)=>add(p,add(mul(u,r*Math.cos(i*2*Math.PI/sides)),mul(w,r*Math.sin(i*2*Math.PI/sides))));
+ for(let i=0;i<sides;i++)face(mesh,[at(a,r1,i),at(a,r1,i+1),at(b,r2,i+1),at(b,r2,i)],c,false);
+}
+function capRoof(mesh,x,y,z,w,d,h,c){
+ const a=[x-w/2,y,z-d/2],b=[x+w/2,y,z-d/2],e=[x+w/2,y,z+d/2],f=[x-w/2,y,z+d/2],r=[x,y+h,z];
+ [[a,b,r],[b,e,r],[e,f,r],[f,a,r]].forEach(p=>face(mesh,p,c));
+}
+function productMesh(slug,c="#a5a8a7"){
+ const m=[],p=(v,l=4.5)=>sheet(m,v,l,c);
+ switch(slug){
+ case "ridge":p([[-.92,0],[-.88,.06],[0,.58],[.88,.06],[.92,0]]);break;
+ case "valley":p([[-1,.5],[-.88,.4],[-.12,0],[.12,0],[.88,.4],[1,.5]]);break;
+ case "verge":p([[-.85,.75],[.3,.75],[.3,-.38],[.46,-.38]]);break;
+ case "eaves":p([[-.92,.36],[.22,.36],[.53,-.33],[.78,-.27]]);break;
+ case "parapet":p([[-.67,-.35],[-.67,.23],[.67,.23],[.67,-.35]]);break;
+ case "window-sill":p([[-.9,.43],[-.9,.18],[.75,-.02],[.75,-.25],[.92,-.25]]);break;
+ case "gutter":p(roundProfile(.72));break;
+ case "pipe":tube(m,[-2.05,0,0],[2.05,0,0],.57,c);break;
+ case "elbow":{
+   const points=Array.from({length:13},(_,i)=>{let t=i*Math.PI/24;return [1.2*Math.sin(t),1.2*(1-Math.cos(t)),0]});
+   const r=.48;for(let j=1;j<points.length;j++){const circ=(k,i)=>{let t=k*Math.PI/24,q=i*2*Math.PI/20;return add(points[k],[-r*Math.sin(t)*Math.cos(q),r*Math.cos(t)*Math.cos(q),r*Math.sin(q)])};for(let i=0;i<20;i++)face(m,[circ(j-1,i),circ(j-1,i+1),circ(j,i+1),circ(j,i)],c,false);}
+   tube(m,[-1,0,0],points[0],r,c);tube(m,points[12],add(points[12],[0,.95,0]),r,c);break;}
+ case "funnel":cone(m,[0,-.85,0],[0,-.45,0],.38,.38,c);cone(m,[0,-.45,0],[0,.7,0],.38,.95,c);tube(m,[0,.7,0],[0,.87,0],.95,c);break;
+ case "gutter-end":{
+   const pr=roundProfile(1);face(m,pr.map(([z,y])=>[0,y,z]),c);sheet(m,pr,.22,c);break;}
+ case "gutter-bracket":sheet(m,roundProfile(.95),.23,c);box(m,[-.12,-.03,.88],[.12,.75,1.02],c);break;
+ case "gutter-corner":{
+   const pr=roundProfile(.55);sheet(m,pr,2.25,c,[-.55,0,.65]);sheet(m,pr,2.25,c,[.57,0,-.47],Math.PI/2);break;}
+ case "pipe-bracket":tube(m,[0,-.13,0],[0,.13,0],.8,c);box(m,[.72,-.12,-.13],[1.32,.12,.13],c);box(m,[1.25,-.42,-.21],[1.38,.42,.21],c);break;
+ case "chimney-cap":box(m,[-.52,-.67,-.52],[.52,-.18,.52],c);for(let x of [-.59,.59])for(let z of [-.59,.59])box(m,[x-.05,-.18,z-.05],[x+.05,.52,z+.05],c);capRoof(m,0,.52,0,1.75,1.75,.45,c);break;
+ case "vent-cap":box(m,[-.57,-.75,-.57],[.57,.1,.57],c);box(m,[-.66,.1,-.66],[.66,.2,.66],"#535c64");for(let x of [-.56,.56])for(let z of [-.56,.56])box(m,[x-.05,.2,z-.05],[x+.05,.48,z+.05],c);box(m,[-.85,.48,-.85],[.85,.59,.85],c);break;
+ default:sheet(m,[[-.65,.35],[-.65,0],[.1,0],[.1,.55],[.7,.55]],2.7,c,[-.1,0,-.7]);sheet(m,[[-.4,.35],[.4,-.1],[.65,-.1]],2.2,c,[0,-.65,.85]);break;
+ }return m;
+}
+function geometry(d){
+ const a=d.length/2+d.overhang,b=d.width/2+d.overhang,h=d.height,s=Math.tan(d.pitch*Math.PI/180);
+ const A=[-a,h,-b],B=[a,h,-b],C=[a,h,b],D=[-a,h,b];
+ const roofs=[],ridges=[],valleys=[],verges=[],eaves=[],gutters=[],wallTops=[];
+ const edge=(arr,p,q)=>arr.push([p,q]);
+ if(d.type==="shed"){
+  const highA=[-a,h+2*b*s,-b],highB=[a,h+2*b*s,-b];
+  roofs.push([highA,highB,C,D]);edge(verges,highA,D);edge(verges,highB,C);edge(verges,highA,highB);edge(eaves,D,C);edge(gutters,D,C);
+  wallTops.push(highA,highB,C,D);
+ }else if(d.type==="hip"){
+  const r=h+Math.min(a,b)*s;
+  if(a>=b){const L=[-a+b,r,0],R=[a-b,r,0];roofs.push([A,B,R,L],[D,L,R,C],[A,L,D],[B,C,R]);edge(ridges,L,R);edge(ridges,A,L);edge(ridges,D,L);edge(ridges,B,R);edge(ridges,C,R);}
+  else{const L=[0,r,-b+a],R=[0,r,b-a];roofs.push([A,B,L],[B,C,R,L],[C,D,R],[D,A,L,R]);edge(ridges,L,R);edge(ridges,A,L);edge(ridges,B,L);edge(ridges,C,R);edge(ridges,D,R);}
+  [[A,B],[B,C],[C,D],[D,A]].forEach(q=>{eaves.push(q);gutters.push(q)});wallTops.push(A,B,C,D);
+ }else{
+  const L=[-a,h+b*s,0],R=[a,h+b*s,0];
+  roofs.push([A,B,R,L]);edge(ridges,L,R);edge(verges,A,L);edge(verges,L,D);edge(verges,B,R);edge(verges,R,C);edge(eaves,A,B);edge(gutters,A,B);
+  if(d.type==="cross"){
+   const c=Math.min(d.wingWidth/2+d.overhang,a-.35,b-.25),e=b+d.wingLength;
+   const root=[0,h+c*s,b-c],end=[0,h+c*s,e],left=[-c,h,b],right=[c,h,b],outerL=[-c,h,e],outerR=[c,h,e];
+   roofs.push([D,left,root,right,C,R,L],[left,outerL,end,root],[root,end,outerR,right]);
+   edge(ridges,root,end);edge(valleys,left,root);edge(valleys,root,right);
+   edge(verges,outerL,end);edge(verges,end,outerR);
+   [[D,left],[right,C],[left,outerL],[right,outerR]].forEach(q=>{eaves.push(q);gutters.push(q)});
+  }else{roofs.push([D,L,R,C]);edge(eaves,D,C);edge(gutters,D,C);}
+  wallTops.push(A,B,C,D);
+ }
+ return {roofs,ridges:ridges.filter(q=>distance(...q)>.001),valleys,verges,eaves,gutters,a,b,h,s,wallTops};
+}
+function measure(d,g=geometry(d)){
+ const sum=arr=>arr.reduce((v,q)=>v+distance(...q),0), outlets=g.gutters.length, pipeHeight=Math.max(.3,d.height-.2);
+ const bracketCount=g.gutters.reduce((v,q)=>v+Math.ceil(distance(...q)/.6)+1,0);
+ return {ridge:sum(g.ridges),valley:sum(g.valleys),verge:sum(g.verges),eaves:sum(g.eaves),gutter:sum(g.gutters),pipe:outlets*pipeHeight,elbow:outlets*2,funnel:outlets,"gutter-end":d.type==="hip"?0:outlets*2,"gutter-bracket":bracketCount,"gutter-corner":d.type==="hip"?4:0,"pipe-bracket":outlets*Math.max(2,Math.ceil(pipeHeight/1.5)+1),"chimney-cap":1,"vent-cap":1,"window-sill":0,parapet:0,custom:0};
+}
+function roofMesh(d,parts){
+ const m=[],g=geometry(d),{a,b,h,s}=g,aw=d.length/2,bw=d.width/2,wall="#dfddd2",roof=d.roofColor||"#637481";
+ box(m,[-aw,0,-bw],[aw,h,bw],wall);
+ if(d.type==="shed"){let H=h+2*bw*s;face(m,[[-aw,h,-bw],[aw,h,-bw],[aw,H,-bw],[-aw,H,-bw]],wall);face(m,[[-aw,h,bw],[-aw,h,-bw],[-aw,H,-bw]],wall);face(m,[[aw,h,bw],[aw,H,-bw],[aw,h,-bw]],wall);}
+ else if(d.type!=="hip"){for(let x of [-aw,aw])face(m,[[x,h,-bw],[x,h,bw],[x,h+bw*s,0]],wall);}
+ if(d.type==="cross"){
+   const c=Math.min(d.wingWidth/2,aw-.35,bw-.25),e=bw+d.wingLength;
+   box(m,[-c,0,bw-.03],[c,h,e],wall);face(m,[[-c,h,e],[c,h,e],[0,h+c*s,e]],wall);
+ }
+ const fence=(x,z)=>box(m,[x-.58,.9,z-.025],[x+.58,2.02,z+.025],"#506a78");
+ // Windows are illustrative and not part of the quote.
+ if(d.height>2.3&&d.length>=4){for(const x of [-aw*.60,aw*.60]){fence(x,-bw);if(d.type!=="cross")fence(x,bw);}}
+ for(const p of g.roofs)face(m,p,roof,true);
+ const enabled=k=>parts[k]?.on&&parts[k].qty>0, col=k=>parts[k]?.color||"#a5a8a7";
+ const offset=(v,y)=>add(v,[0,y,0]);
+ const edgeMesh=(edges,k,profile,dy)=>{if(!enabled(k))return;for(let q of edges)shell(m,profile,offset(q[0],dy),offset(q[1],dy),col(k))};
+ const scale=Math.min(.15,Math.min(a,b)*.05);
+ edgeMesh(g.ridges,"ridge",[[-scale*1.5,0],[0,scale*.65],[scale*1.5,0]],scale*.7);
+ edgeMesh(g.valleys,"valley",[[-scale*1.25,scale*.4],[0,0],[scale*1.25,scale*.4]],scale*.55);
+ edgeMesh(g.verges,"verge",[[-scale*.5,-scale],[0,0],[scale*.8,0]],scale*.55);
+ edgeMesh(g.eaves,"eaves",[[-scale*.55,-scale*.7],[0,0],[scale*.55,0]],scale*.12);
+ edgeMesh(g.gutters,"gutter",roundProfile(scale*.9,10),-scale*.10);
+ for(let i=0;i<g.gutters.length;i++){
+   const [a1,b1]=g.gutters[i],p=add(a1,mul(sub(b1,a1),.12));
+   const top=[p[0],h-.13,p[2]],bottom=[p[0],.2,p[2]];
+   if(enabled("pipe"))tube(m,bottom,top,scale*.46,col("pipe"),{sides:10});
+   if(enabled("funnel"))cone(m,offset(top,-scale*.8),offset(top,scale*.55),scale*.43,scale*.85,col("funnel"),10);
+   if(enabled("elbow")){tube(m,bottom,add(bottom,[scale*1.2,-scale*.65,scale*.65]),scale*.45,col("elbow"),{sides:10});tube(m,offset(top,-scale*.65),top,scale*.5,col("elbow"),{sides:10});}
+   if(enabled("pipe-bracket"))for(let y=.9;y<h-.3;y+=1.5)tube(m,[p[0],y-.04,p[2]],[p[0],y+.04,p[2]],scale*.58,col("pipe-bracket"),{sides:10});
+   if(enabled("gutter-bracket"))for(let k=0,n=Math.ceil(distance(a1,b1)/.6);k<=n;k++){const w=add(a1,mul(sub(b1,a1),k/Math.max(1,n)));const dir=unit(sub(b1,a1));shell(m,roundProfile(scale*1.05,8),add(offset(w,-scale*.12),mul(dir,-.025)),add(offset(w,-scale*.12),mul(dir,.025)),col("gutter-bracket"));}
+   if(enabled("gutter-end"))for(const x of [a1,b1]){let u=unit(cross(unit(sub(b1,a1)),[0,1,0]));face(m,roundProfile(scale*.9,10).map(([z,y])=>add(offset(x,-scale*.1),add(mul(u,z),[0,y,0]))),col("gutter-end"));}
+   if(enabled("gutter-corner")&&d.type==="hip")tube(m,offset(a1,-scale*.35),offset(a1,scale*.09),scale*.86,col("gutter-corner"),{sides:10,cap:true});
+ }
+ const topY=h+Math.max(...g.roofs.flat().map(p=>p[1]-h));
+ if(enabled("chimney-cap")){let x=-a*.30,z=-b*.22;box(m,[x-.22,h,z-.22],[x+.22,topY+.24,z+.22],"#9f8678");capRoof(m,x,topY+.25,z,.70,.70,.18,col("chimney-cap"));}
+ if(enabled("vent-cap")){let x=a*.34,z=-b*.32;box(m,[x-.15,h,z-.15],[x+.15,topY-.08,z+.15],col("vent-cap"));box(m,[x-.26,topY-.02,z-.26],[x+.26,topY+.04,z+.26],col("vent-cap"));}
+ if(enabled("window-sill"))for(const x of [-aw*.60,aw*.60])box(m,[x-.65,.84,-bw-.13],[x+.65,.91,-bw+.02],col("window-sill"));
+ return m;
+}
+function shade(hex,k){
+ const a=hex.slice(1),rgb=[0,2,4].map(i=>parseInt(a.slice(i,i+2),16));const f=v=>Math.round(k>=1?v+(255-v)*Math.min(.7,k-1):v*k);
+ return "rgb("+rgb.map(f).join(",")+")";
+}
+function draw(canvas,mesh,view={yaw:.66,elevation:.56,zoom:1}){
+ const ctx=canvas.getContext("2d");if(!ctx||!mesh.length)return;
+ const W=canvas.width,H=canvas.height,co=Math.cos(view.yaw),si=Math.sin(view.yaw),ce=Math.cos(view.elevation),se=Math.sin(view.elevation);
+ const proj=([x,y,z])=>{const q=x*si+z*co;return [x*co-z*si,y*ce-q*se,y*se+q*ce]};
+ const all=mesh.flatMap(f=>f.p.map(proj));const xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ const scale=Math.min(W*.80/(maxX-minX||1),H*.75/(maxY-minY||1))*view.zoom;
+ const screen=p=>[W/2+(p[0]-(minX+maxX)/2)*scale,H/2-(p[1]-(minY+maxY)/2)*scale];
+ ctx.clearRect(0,0,W,H);let bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,"#f7f9fa");bg.addColorStop(1,"#e9efef");ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle="#9eafb317";ctx.lineWidth=1;for(let x=0;x<W;x+=30){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=30){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ ctx.fillStyle="#29424e13";ctx.beginPath();ctx.ellipse(W*.5,H*.83,Math.min(W*.37,(maxX-minX)*scale*.45),H*.035,0,0,Math.PI*2);ctx.fill();
+ const light=unit([-.35,.82,.5]);const faces=mesh.map(f=>{const p=f.p.map(proj),n=unit(cross(sub(f.p[1],f.p[0]),sub(f.p[2],f.p[0])));return {...f,p,depth:p.reduce((s,v)=>s+v[2],0)/p.length,k:.69+.54*Math.abs(dot(n,light))}}).sort((a,b)=>a.depth-b.depth);
+ ctx.lineJoin="round";for(const f of faces){const p=f.p.map(screen);ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=shade(f.c,f.k);ctx.fill();if(f.edge){ctx.strokeStyle="rgba(36,52,61,.35)";ctx.lineWidth=Math.max(.7,W/850);ctx.stroke()}else{ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.6;ctx.stroke()}}
+}
+function orbit(canvas,render,initial){
+ const view={...initial};let previous=null;
+ canvas.addEventListener("pointerdown",e=>{previous=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});
+ canvas.addEventListener("pointermove",e=>{if(!previous)return;view.yaw+=(e.clientX-previous[0])*.012;view.elevation=Math.max(.15,Math.min(1.3,view.elevation+(e.clientY-previous[1])*.008));previous=[e.clientX,e.clientY];render(view)});
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,()=>previous=null);
+ return {view,change(action){if(action==="left")view.yaw-=Math.PI/8;if(action==="right")view.yaw+=Math.PI/8;if(action==="plus")view.zoom=Math.min(1.8,view.zoom*1.15);if(action==="minus")view.zoom=Math.max(.65,view.zoom/1.15);if(action==="reset")Object.assign(view,initial);render(view)}};
+}
+window.Limona3D={productMesh,geometry,measure,roofMesh,draw,orbit};
+})();
+</script>

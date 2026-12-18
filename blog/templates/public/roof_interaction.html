@@ -1,0 +1,102 @@
+<script>
+(function(){
+"use strict";
+const E=window.Limona3D;if(!E)return;
+const $=id=>document.getElementById(id), lang=document.documentElement.lang;
+const format=new Intl.NumberFormat(lang,{maximumFractionDigits:2,minimumFractionDigits:0});
+const money=new Intl.NumberFormat(lang,{minimumFractionDigits:2,maximumFractionDigits:2});
+const zincLabel=lang==="ka"?"მოთუთიებული":lang==="ru"?"Оцинкованный":"Galvanised";
+const colorName=k=>k==="-"?zincLabel:"RAL "+k;
+document.querySelectorAll("canvas[data-tech-product]").forEach(canvas=>{
+  const slug=canvas.dataset.techProduct,root=canvas.closest(".tech-detail");
+  const standard={yaw:.65,elevation:.58,zoom:1};
+  let color="#a5a8a7";const render=view=>E.draw(canvas,E.productMesh(slug,color),view);render(standard);
+  if(!root)return;
+  const state=E.orbit(canvas,render,standard);
+  const label=root.querySelector(".tech-selected"),quote=document.querySelector("[data-product-quote]");
+  const links=[...root.querySelectorAll("[data-tech-color]")];
+  const update=(btn)=>{color=btn.dataset.hex;links.forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));label.textContent=colorName(btn.dataset.techColor);render(state.view);
+    if(quote){const u=new URL(quote.dataset.productQuote,location.origin);u.searchParams.set("preview_color",btn.dataset.techColor);quote.href=u.pathname+u.search;}
+  };
+  links.forEach(b=>b.addEventListener("click",()=>update(b)));
+  root.querySelectorAll("[data-tech-orbit]").forEach(b=>b.addEventListener("click",()=>state.change(b.dataset.techOrbit)));
+});
+const configNode=$("roof-builder-config");if(!configNode)return;
+const cfg=JSON.parse(configNode.textContent),t=cfg.t,canvas=$("rb-canvas"),productRows=cfg.products,palette=cfg.swatches;
+const automaticKeys=new Set(["ridge","valley","verge","eaves","gutter","pipe","elbow","funnel","gutter-end","gutter-bracket","gutter-corner","pipe-bracket"]);
+const metreKeys=new Set(["ridge","valley","verge","eaves","gutter","pipe","window-sill","parapet"]);
+const placed=new Set(["ridge","valley","verge","eaves","gutter","pipe","elbow","funnel","gutter-end","gutter-bracket","gutter-corner","pipe-bracket","chimney-cap","vent-cap","window-sill"]);
+const parts=Object.create(null),controls=Object.create(null);
+let d=null,auto=null,summary="",mesh=[],activeView={yaw:.65,elevation:.55,zoom:1},unpriced=false;
+const colorOptions=(select,initial)=>{Object.keys(palette).sort((a,b)=>a==="-"?-1:b==="-"?1:a.localeCompare(b)).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=colorName(k);select.append(o)});select.value=initial;};
+colorOptions($("rb-roof-color"),"7024");colorOptions($("rb-all-color"),"9006");
+for(const p of productRows){
+ const perMeter=p.meter!==null||(p.piece===null&&metreKeys.has(p.slug));
+ const row=document.createElement("div");row.className="rb-item";
+ const pick=document.createElement("label");pick.className="rb-pick";
+ const check=document.createElement("input");check.type="checkbox";check.id="rb-part-"+p.slug;
+ const text=document.createElement("span"),a=document.createElement("a");a.href=p.url;a.textContent=p.name;text.append(a);
+ const rate=document.createElement("small");rate.textContent=(perMeter?p.meter:p.piece)===null?t.negotiable:money.format(Number(perMeter?p.meter:p.piece))+" ₾ / "+(perMeter?t.m:t.piece);text.append(rate);
+ if(!placed.has(p.slug)){const note=document.createElement("small");note.textContent=t.unplaced;text.append(note)}
+ pick.append(check,text);
+ const qLabel=document.createElement("label");qLabel.textContent=t.qty+" ("+(perMeter?t.m:t.piece)+")";
+ const quantity=document.createElement("input");quantity.type="number";quantity.inputMode=perMeter?"decimal":"numeric";quantity.min="0";quantity.max="100000";quantity.step=perMeter?".01":"1";quantity.value="0";qLabel.append(quantity);
+ const cLabel=document.createElement("label");cLabel.textContent=t.colour;
+ const colorbox=document.createElement("span");colorbox.className="rb-colorbox";const display=document.createElement("i"),select=document.createElement("select");select.setAttribute("aria-label",p.name+" — "+t.colour);colorOptions(select,$("rb-all-color").value);colorbox.append(display,select);cLabel.append(colorbox);
+ const total=document.createElement("output");total.textContent="—";row.append(pick,qLabel,cLabel,total);$("rb-list").append(row);
+ parts[p.slug]={on:false,manualOn:null,override:null,qty:0,ral:select.value,color:palette[select.value],perMeter,rate:perMeter?p.meter:p.piece};
+ controls[p.slug]={row,check,quantity,select,display,total};
+ a.addEventListener("click",e=>e.stopPropagation());
+ check.addEventListener("change",()=>{let state=parts[p.slug];state.manualOn=check.checked;if(check.checked&&state.qty<=0)state.override=1;refresh()});
+ quantity.addEventListener("input",()=>{if(quantity.value!==""&&quantity.checkValidity()){parts[p.slug].override=Number(quantity.value);refresh(quantity)}});
+ quantity.addEventListener("change",()=>{if(!quantity.checkValidity()||quantity.value===""){quantity.value=parts[p.slug].qty;return}parts[p.slug].override=Number(quantity.value);refresh()});
+ select.addEventListener("change",()=>{parts[p.slug].ral=select.value;parts[p.slug].color=palette[select.value];refresh()});
+}
+function value(key){const field=$("rb-"+key);let v=field.valueAsNumber;if(!Number.isFinite(v))return d?.[key]??Number(field.defaultValue);return Math.max(Number(field.min),Math.min(Number(field.max),v))}
+function getDimensions(){
+ const type=document.querySelector('input[name="roof-shape"]:checked').value;
+ const length=value("length"),width=value("width");const wing=$("rb-wingWidth");wing.max=Math.max(1,Math.floor(Math.min(length-.8,width-.6)*10)/10);if(wing.valueAsNumber>Number(wing.max))wing.value=wing.max;
+ $("rb-wing").hidden=type!=="cross";
+ return {type,length,width,height:value("height"),pitch:value("pitch"),overhang:value("overhang"),wingWidth:value("wingWidth"),wingLength:value("wingLength"),roofColor:palette[$("rb-roof-color").value]};
+}
+function areaOf(p){let x=0,y=0,z=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];x+=(a[1]-b[1])*(a[2]+b[2]);y+=(a[2]-b[2])*(a[0]+b[0]);z+=(a[0]-b[0])*(a[1]+b[1]);}return Math.hypot(x,y,z)/2}
+function refresh(editing=null){
+ d=getDimensions();let g=E.geometry(d);auto=E.measure(d,g);let total=0,count=0;unpriced=false;const lines=[];
+ for(const p of productRows){
+   const state=parts[p.slug],c=controls[p.slug],nominal=auto[p.slug]||0;
+   state.on=state.manualOn!==null?state.manualOn:automaticKeys.has(p.slug)&&nominal>0;
+   let quantity=state.override!==null?state.override:nominal;
+   if(state.on&&quantity===0&&state.override===null&&!automaticKeys.has(p.slug))quantity=1;
+   state.qty=state.perMeter?Math.round(quantity*100)/100:Math.round(quantity);
+   c.check.checked=state.on;c.quantity.disabled=!state.on;c.select.disabled=!state.on;
+   if(editing!==c.quantity)c.quantity.value=state.qty;
+   c.row.dataset.off=String(!state.on);c.select.value=state.ral;c.display.style.backgroundColor=state.color;
+   if(state.on&&state.qty>0){count++;if(state.rate===null){unpriced=true;c.total.textContent=t.negotiable}else{const cost=Math.round(state.qty*Number(state.rate)*100)/100;total+=cost;c.total.textContent=money.format(cost)+" ₾"}
+     lines.push(p.name+": "+format.format(state.qty)+" "+(state.perMeter?t.m:t.piece)+" · "+colorName(state.ral));
+   }else{c.total.textContent="—";}
+ }
+ mesh=E.roofMesh(d,parts);E.draw(canvas,mesh,activeView);
+ $("rb-current-type").textContent=t[d.type];$("rb-dims").textContent="· "+format.format(d.length)+" × "+format.format(d.width)+" "+t.m;
+ $("rb-area").textContent=format.format(g.roofs.reduce((s,p)=>s+areaOf(p),0))+" m²";
+ $("rb-count").textContent=String(count);$("rb-total").textContent=money.format(total)+" ₾";
+ $("rb-unpriced").hidden=!unpriced;$("rb-empty").hidden=count!==0;
+ const header=[t[d.type],t.length+": "+d.length+" "+t.m,t.width+": "+d.width+" "+t.m,t.height+": "+d.height+" "+t.m,t.pitch+": "+d.pitch+"°",t.overhang+": "+d.overhang+" "+t.m];
+ if(d.type==="cross")header.push(t.wingWidth+": "+d.wingWidth+" "+t.m,t.wingLength+": "+d.wingLength+" "+t.m);
+ summary=header.join(" · ")+"\n"+t.material+": "+$("rb-material").value+" · "+t.thickness+": "+$("rb-thickness").value+" mm · "+t.roof_colour+": "+colorName($("rb-roof-color").value)+"\n"+lines.join("\n");
+ $("rb-summary").value=summary;
+ const quote=$("rb-quote");quote.hidden=!cfg.quoteEnabled||count===0;
+ if(cfg.quoteEnabled){const u=new URL(cfg.quote,location.origin);u.searchParams.set("roof_details",summary.slice(0,2000));quote.href=u.pathname+u.search}
+}
+const orbit=E.orbit(canvas,view=>{activeView=view;E.draw(canvas,mesh,view)},activeView);activeView=orbit.view;
+document.querySelectorAll("[data-orbit]").forEach(btn=>btn.addEventListener("click",()=>orbit.change(btn.dataset.orbit)));
+document.querySelectorAll('input[name="roof-shape"]').forEach(x=>x.addEventListener("change",()=>refresh()));
+for(const k of ["length","width","height","pitch","overhang","wingWidth","wingLength"]){
+ const input=$("rb-"+k);input.addEventListener("input",()=>{if(input.checkValidity()&&input.value!=="")refresh()});input.addEventListener("change",()=>{input.value=value(k);refresh()});
+}
+for(const k of ["material","thickness","roof-color"])$("rb-"+k).addEventListener("change",()=>refresh());
+$("rb-all-color").addEventListener("change",()=>{let k=$("rb-all-color").value;Object.values(parts).forEach(p=>{p.ral=k;p.color=palette[k]});refresh()});
+$("rb-reset").addEventListener("click",()=>{Object.values(parts).forEach(p=>{p.override=null;p.manualOn=null});refresh()});
+$("rb-copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(summary);$("rb-status").textContent=t.copied}catch(e){$("rb-summary").hidden=false;$("rb-summary").focus();$("rb-summary").select()}});
+refresh();
+})();
+</script>

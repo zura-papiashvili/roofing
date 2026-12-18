@@ -11,6 +11,7 @@ from django.views.decorators.http import require_safe
 from django.utils.translation import override
 from store.models import CatalogueCategory, CatalogueProduct, CataloguePhoto
 from store.configurator import configuration
+from store.sheets import SWATCHES
 from django.db.models import Case, When, Value, BooleanField, OuterRef, Subquery
 
 COPY = {
@@ -326,7 +327,7 @@ def products():
 
 
 def card(product, lang):
-    return {"name": getattr(product, "name_" + lang),
+    return {"slug": product.slug, "name": getattr(product, "name_" + lang),
             "description": getattr(product, "description_" + lang),
             "category": getattr(product.category, "name_" + lang),
             "category_url": catalogue_path(lang, "categories/" + product.category.slug + "/"),
@@ -349,6 +350,9 @@ def page(request, lang, template, suffix="", title=None, description=None, **ext
                "default_url": public_url(catalogue_path("ka", suffix)),
                "business_url": public_url("/"),
                "home_url": HOME_PATHS[lang], "products_url": catalogue_path(lang, "products/"),
+               "roof_builder_url": catalogue_path(lang, "roof-builder/"),
+               "roof_builder_label": {"ka": "სახურავის 3D აწყობა", "ru": "3D-конфигуратор", "en": "3D roof builder"}[lang],
+               "tech_label": {"ka": "ტექნიკური ვიზუალი", "ru": "Техническая модель", "en": "Technical preview"}[lang],
                "calculator_url": catalogue_path(lang, "calculator/"),
                "calculator_label": {"ka": "ფასის გამოთვლა", "ru": "Расчёт цены", "en": "Calculate price"}[lang],
                "material_label": {"ka": "მასალის შერჩევა", "ru": "Выбрать материал", "en": "Select material"}[lang],
@@ -453,7 +457,7 @@ def product(request, slug, lang="ka"):
                for photo in p.gallery.defer("photo_data").all()[:12]]
     gallery = [photo for photo in gallery if photo["url"] != item["image"]]
     return page(request, lang, "public/product.html", "products/" + p.slug + "/",
-                title=item["name"] + " | LIMONA", description=item["description"][:160], item=item, gallery=gallery, profile=p.profile, profile_dimensions=configuration(p, lang))
+                title=item["name"] + " | LIMONA", description=item["description"][:160], item=item, gallery=gallery, profile=p.profile, profile_dimensions=configuration(p, lang), preview_swatches=SWATCHES)
 
 
 @require_safe
@@ -468,7 +472,7 @@ def robots_txt(request):
 def sitemap_xml(request):
     root = Element("urlset", {"xmlns": "http://www.sitemaps.org/schemas/sitemap/0.9"})
     if settings.PUBLIC_INDEXING_ENABLED:
-        suffixes = [""] + (["products/"] if products().exists() else [])
+        suffixes = [""] + (["products/", "roof-builder/"] if products().exists() else [])
         suffixes += ["products/" + slug + "/" for slug in products().values_list("slug", flat=True)]
         suffixes += ["categories/" + slug + "/" for slug in CatalogueCategory.objects.filter(active=True, catalogueproduct__published=True).order_by().values_list("slug", flat=True).distinct()]
         for suffix in suffixes:
