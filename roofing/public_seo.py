@@ -1,3 +1,4 @@
+from urllib.parse import urlencode
 """Three-language catalogue and public SEO. No legacy checkout."""
 from xml.etree.ElementTree import Element, SubElement, tostring
 from django.conf import settings
@@ -305,12 +306,7 @@ ESTIMATE_COPY = {
 for lang, estimate_copy in ESTIMATE_COPY.items():
     COPY[lang].update(estimate_copy)
 
-from urllib.parse import urlencode
-MAPS_URL = "https://www.google.com/maps/search/?" + urlencode({
-    "api": 1,
-    "query": "სახურავის აქსესუარები, გურამიშვილის 188 ე, თბილისი, საქართველო",
-    "query_place_id": "ChIJrQXzX0SP5ggRrnRgnQyRDfU",
-})
+MAPS_URL = "https://maps.app.goo.gl/947jMLUvWMvmon7S9?g_st=ac"
 
 HOME_PATHS = {"ka": "/", "ru": "/ru/", "en": "/en/"}
 FACEBOOK_URL = "https://www.facebook.com/VakhoRoof"
