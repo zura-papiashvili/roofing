@@ -6,7 +6,21 @@ const $=id=>document.getElementById(id), lang=document.documentElement.lang;
 const format=new Intl.NumberFormat(lang,{maximumFractionDigits:2,minimumFractionDigits:0});
 const money=new Intl.NumberFormat(lang,{minimumFractionDigits:2,maximumFractionDigits:2});
 const zincLabel=lang==="ka"?"მოთუთიებული":lang==="ru"?"Оцинкованный":"Galvanised";
-const colorName=k=>k==="-"?zincLabel:"RAL "+k;
+const names={
+ "3005":["ღვინისფერი","Винно-красный","Wine red"],
+ "5005":["ლურჯი","Синий","Signal blue"],
+ "6005":["მუქი მწვანე","Зелёный мох","Moss green"],
+ "7016":["ანთრაციტი","Антрацит","Anthracite grey"],
+ "7024":["გრაფიტისფერი","Графитовый","Graphite grey"],
+ "8004":["სპილენძისფერი","Медно-коричневый","Copper brown"],
+ "8019":["მუქი ყავისფერი","Серо-коричневый","Grey brown"],
+ "9002":["მონაცრისფრო თეთრი","Серо-белый","Grey white"],
+ "9005":["შავი","Чёрный","Jet black"],
+ "9006":["ვერცხლისფერი","Серебристый","White aluminium"]
+};
+const langIdx=lang==="ka"?0:lang==="ru"?1:2;
+const colorName=k=>k==="-"?zincLabel:(names[k]?.[langIdx]||"")+" · RAL "+k;
+const colorShort=k=>k==="-"?zincLabel:(names[k]?.[langIdx]||"RAL "+k);
 document.querySelectorAll("canvas[data-tech-product]").forEach(canvas=>{
   const slug=canvas.dataset.techProduct,root=canvas.closest(".tech-detail");
   const standard={yaw:.65,elevation:.58,zoom:1};
@@ -18,7 +32,8 @@ document.querySelectorAll("canvas[data-tech-product]").forEach(canvas=>{
   const update=(btn)=>{color=btn.dataset.hex;links.forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));label.textContent=colorName(btn.dataset.techColor);render(state.view);
     if(quote){const u=new URL(quote.dataset.productQuote,location.origin);u.searchParams.set("preview_color",btn.dataset.techColor);quote.href=u.pathname+u.search;}
   };
-  links.forEach(b=>b.addEventListener("click",()=>update(b)));
+  links.forEach(b=>{b.title=colorName(b.dataset.techColor);b.setAttribute("aria-label",b.title);b.addEventListener("click",()=>update(b))});
+  label.textContent=colorName("9006");
   root.querySelectorAll("[data-tech-orbit]").forEach(b=>b.addEventListener("click",()=>state.change(b.dataset.techOrbit)));
 });
 const configNode=$("roof-builder-config");if(!configNode)return;
@@ -28,8 +43,35 @@ const metreKeys=new Set(["ridge","valley","verge","eaves","gutter","pipe","windo
 const placed=new Set(["ridge","valley","verge","eaves","gutter","pipe","elbow","funnel","gutter-end","gutter-bracket","gutter-corner","pipe-bracket","chimney-cap","vent-cap","window-sill"]);
 const parts=Object.create(null),controls=Object.create(null);
 let d=null,auto=null,summary="",mesh=[],activeView={yaw:.65,elevation:.55,zoom:1},unpriced=false;
-const colorOptions=(select,initial)=>{Object.keys(palette).sort((a,b)=>a==="-"?-1:b==="-"?1:a.localeCompare(b)).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=colorName(k);select.append(o)});select.value=initial;};
-colorOptions($("rb-roof-color"),"7024");colorOptions($("rb-all-color"),"9006");
+const paletteWidgets=new Map();
+function colorOptions(select,initial,compact=false,label=t.colour){
+ const keys=Object.keys(palette).sort((a,b)=>a==="-"?-1:b==="-"?1:a.localeCompare(b));
+ for(const k of keys){const o=document.createElement("option");o.value=k;o.textContent=colorName(k);select.append(o)}
+ select.value=initial;
+ const root=document.createElement(compact?"details":"div");root.className="rb-palette"+(compact?" rb-palette-compact":"");
+ const selected=document.createElement(compact?"summary":"div");selected.className="rb-palette-selected";
+ const sample=document.createElement("span");sample.className="rb-palette-sample";
+ const caption=document.createElement("span");caption.className="rb-palette-caption";selected.append(sample,caption);root.append(selected);
+ const panel=document.createElement("div");panel.className="rb-palette-grid";panel.setAttribute("role","group");panel.setAttribute("aria-label",label);root.append(panel);
+ const buttons=new Map();
+ function sync(){
+   const k=select.value;sample.style.backgroundColor=palette[k];caption.textContent=colorName(k);
+   for(const [key,btn] of buttons){btn.setAttribute("aria-pressed",String(key===k));btn.disabled=select.disabled;}
+   root.dataset.disabled=String(select.disabled);
+   if(compact){selected.setAttribute("aria-disabled",String(select.disabled));if(select.disabled)root.open=false;}
+ }
+ for(const k of keys){
+   const btn=document.createElement("button");btn.type="button";btn.className="rb-swatch-option";btn.title=colorName(k);btn.setAttribute("aria-label",colorName(k));
+   const chip=document.createElement("span");chip.className="rb-swatch-chip";chip.style.backgroundColor=palette[k];
+   const code=document.createElement("span");code.className="rb-swatch-code";code.textContent=k==="-"?"Zn":k;btn.append(chip,code);
+   btn.addEventListener("click",()=>{if(select.disabled)return;select.value=k;sync();select.dispatchEvent(new Event("change",{bubbles:true}));if(compact){root.open=false;selected.focus()}});
+   buttons.set(k,btn);panel.append(btn);
+ }
+ if(compact)selected.addEventListener("click",e=>{if(select.disabled)e.preventDefault()});
+ select.hidden=true;select.insertAdjacentElement("afterend",root);paletteWidgets.set(select,sync);sync();
+}
+const syncPalette=select=>paletteWidgets.get(select)?.();
+colorOptions($("rb-roof-color"),"7024",false,t.roof_colour);colorOptions($("rb-all-color"),"9006",false,t.parts_colour);
 for(const p of productRows){
  const perMeter=p.meter!==null||(p.piece===null&&metreKeys.has(p.slug));
  const row=document.createElement("div");row.className="rb-item";
@@ -41,11 +83,11 @@ for(const p of productRows){
  pick.append(check,text);
  const qLabel=document.createElement("label");qLabel.textContent=t.qty+" ("+(perMeter?t.m:t.piece)+")";
  const quantity=document.createElement("input");quantity.type="number";quantity.inputMode=perMeter?"decimal":"numeric";quantity.min="0";quantity.max="100000";quantity.step=perMeter?".01":"1";quantity.value="0";qLabel.append(quantity);
- const cLabel=document.createElement("label");cLabel.textContent=t.colour;
- const colorbox=document.createElement("span");colorbox.className="rb-colorbox";const display=document.createElement("i"),select=document.createElement("select");select.setAttribute("aria-label",p.name+" — "+t.colour);colorOptions(select,$("rb-all-color").value);colorbox.append(display,select);cLabel.append(colorbox);
+ const cLabel=document.createElement("div");cLabel.className="rb-colour-field";const cTitle=document.createElement("span");cTitle.className="rb-field-label";cTitle.textContent=t.colour;
+ const select=document.createElement("select");select.setAttribute("aria-label",p.name+" — "+t.colour);cLabel.append(cTitle,select);colorOptions(select,$("rb-all-color").value,true,p.name+" — "+t.colour);
  const total=document.createElement("output");total.textContent="—";row.append(pick,qLabel,cLabel,total);$("rb-list").append(row);
  parts[p.slug]={on:false,manualOn:null,override:null,qty:0,ral:select.value,color:palette[select.value],perMeter,rate:perMeter?p.meter:p.piece};
- controls[p.slug]={row,check,quantity,select,display,total};
+ controls[p.slug]={row,check,quantity,select,total};
  a.addEventListener("click",e=>e.stopPropagation());
  check.addEventListener("change",()=>{let state=parts[p.slug];state.manualOn=check.checked;if(check.checked&&state.qty<=0)state.override=1;refresh()});
  quantity.addEventListener("input",()=>{if(quantity.value!==""&&quantity.checkValidity()){parts[p.slug].override=Number(quantity.value);refresh(quantity)}});
@@ -70,7 +112,7 @@ function refresh(editing=null){
    state.qty=state.perMeter?Math.round(quantity*100)/100:Math.round(quantity);
    c.check.checked=state.on;c.quantity.disabled=!state.on;c.select.disabled=!state.on;
    if(editing!==c.quantity)c.quantity.value=state.qty;
-   c.row.dataset.off=String(!state.on);c.select.value=state.ral;c.display.style.backgroundColor=state.color;
+   c.row.dataset.off=String(!state.on);c.select.value=state.ral;syncPalette(c.select);
    if(state.on&&state.qty>0){count++;if(state.rate===null){unpriced=true;c.total.textContent=t.negotiable}else{const cost=Math.round(state.qty*Number(state.rate)*100)/100;total+=cost;c.total.textContent=money.format(cost)+" ₾"}
      lines.push(p.name+": "+format.format(state.qty)+" "+(state.perMeter?t.m:t.piece)+" · "+colorName(state.ral));
    }else{c.total.textContent="—";}

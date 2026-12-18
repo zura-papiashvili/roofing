@@ -27,8 +27,8 @@
       <div class="rb-material">
         <label>{{ t.material }}<select id="rb-material">{% for m in materials %}<option{% if forloop.counter == 2 %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
         <label>{{ t.thickness }} ({{ t.mm }})<select id="rb-thickness"><option>0.35</option><option>0.40</option><option>0.45</option><option selected>0.50</option><option>0.60</option><option>0.70</option><option>0.80</option><option>1.00</option></select></label>
-        <label>{{ t.roof_colour }}<select id="rb-roof-color"></select></label>
-        <label>{{ t.parts_colour }}<select id="rb-all-color"></select></label>
+        <div class="rb-colour-field rb-global-palette"><span class="rb-field-label">{{ t.roof_colour }}</span><select id="rb-roof-color" aria-label="{{ t.roof_colour }}"></select></div>
+        <div class="rb-colour-field rb-global-palette"><span class="rb-field-label">{{ t.parts_colour }}</span><select id="rb-all-color" aria-label="{{ t.parts_colour }}"></select></div>
         <small class="muted">{{ t.screen }}</small>
       </div>
     </aside>
