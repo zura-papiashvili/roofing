@@ -7,6 +7,7 @@
 <p>{% if language == 'ka' %}გაშლილი სიგანე{% elif language == 'ru' %}Ширина развёртки{% else %}Nominal unfolded width{% endif %}: <strong><output id="profile-width" aria-live="polite">—</output></strong></p>
 <p>{% if language == 'ka' %}თუნუქის ფართობი (1 დეტალი){% elif language == 'ru' %}Площадь листа (1 деталь){% else %}Sheet area (one component){% endif %}: <strong><output id="profile-area" aria-live="polite">—</output></strong></p>
 <p class="muted">{% if language == 'ka' %}სქემა და გამოთვლა საორიენტაციოა. მოხრის რადიუსი, კუთხე, დანამატები და ნარჩენი არ არის გათვალისწინებული. საბოლოო ზომები და წარმოების შესაძლებლობა შეათანხმეთ საწარმოსთან.{% elif language == 'ru' %}Схема и расчёт ориентировочные. Радиус, угол гиба, припуски и отходы не учтены. Согласуйте размеры и возможность изготовления с производителем.{% else %}Illustration and calculation are indicative. Bend radii, angles, allowances and waste are excluded. Confirm final dimensions and feasibility with the workshop.{% endif %}</p>
+<a class="btn" id="profile-calculate" href="{{ item.calculator_url }}">{{ calculator_label }}</a>
 <button type="button" class="btn alt" id="profile-copy" disabled>{% if language == 'ka' %}ზომების კოპირება{% elif language == 'ru' %}Копировать размеры{% else %}Copy dimensions{% endif %}</button><span id="profile-copy-status" role="status"></span>
 <textarea id="profile-summary" readonly hidden style="width:100%;margin-top:8px"></textarea>
 <script>
@@ -15,6 +16,8 @@ const num=new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDi
 function update(){
  const vals=Object.fromEntries(inputs.map(i=>[i.dataset.dim,i.valueAsNumber]));
  const valid=inputs.every(i=>i.value!==""&&i.checkValidity()&&Number.isInteger(i.valueAsNumber));
+ const calc=root.querySelector("#profile-calculate");
+ calc.href="{{ item.calculator_url|escapejs }}"+(valid?"?"+new URLSearchParams(vals):"");
  copy.disabled=!valid;summary.hidden=true;status.textContent="";
  if(!valid){width.textContent=area.textContent="—";return;}
  const {a,b=0,c=0,length}=vals,w=a+b+c;

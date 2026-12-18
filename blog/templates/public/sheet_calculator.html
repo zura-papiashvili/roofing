@@ -1,0 +1,113 @@
+{% extends "public/base.html" %}
+{% block content %}
+{% include "public/sheet_styles.html" %}
+<section class="wrap sheets">
+  <p class="crumb"><a href="{{ products_url }}">{{ copy.nav_products }}</a> / {{ material_label }}</p>
+  <h1>{% if product_name %}{{ product_name }}{% else %}{{ t.title }}{% endif %}</h1>
+  <p class="muted">{% if choices %}{{ t.intro }}{% else %}{{ t.manual }}{% endif %}</p>
+  {% if choices %}<a class="sheet-mobile-price" href="#sheet-result" hidden>
+    <span>{{ t.estimate }}</span><strong id="quick-total"></strong><span aria-hidden="true">↓</span>
+  </a>{% endif %}
+  <div class="sheet-layout">
+    <form id="sheet-form" class="card" method="get" action="#sheet-result">
+      <fieldset>
+        <legend><span>01</span>{{ t.material }}</legend>
+        <div id="sheet-basic">
+          <label>{{ t.material }}
+            <select name="sheet" required>
+              {% for key, label in variants %}<option value="{{ key }}"{% if args.sheet == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+        <div id="sheet-filters" hidden>
+          <div class="sheet-row">
+            <label>{{ t.finish }}
+              <select id="sheet-finish">
+                <option value="gloss">{{ t.gloss }}</option>
+                <option value="texture">{{ t.texture }}</option>
+                <option value="zinc">{{ t.zinc }}</option>
+              </select>
+            </label>
+            <label>{{ t.thickness }}<select id="sheet-gauge"></select></label>
+            <label>{{ t.stock }}<select id="sheet-stock"></select></label>
+          </div>
+          <div id="sheet-colours">
+            <div class="sheet-between"><b>{{ t.colour }}</b><span id="sheet-ral"></span></div>
+            <div id="sheet-palette" role="radiogroup" aria-label="{{ t.colour }}"></div>
+            <small>{{ t.sample }}</small>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend><span>02</span>{% if choices %}{{ t.component }}{% else %}{{ t.quantity }}{% endif %}</legend>
+        {% if choices %}
+          <div class="sheet-row">
+            <label>{{ t.shape }}
+              <select name="profile">{% for value, label in choices %}<option value="{{ value }}"{% if value == args.profile %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+            </label>
+            <label>{{ t.quantity }}<input type="number" name="quantity" min="1" max="100000" value="{{ args.quantity }}" inputmode="numeric" required></label>
+          </div>
+          <div class="sheet-row sheet-measures">
+          {% for field in fields %}
+            <label data-side="{{ field.key }}">
+              <span>{% if field.key == 'length' %}{{ t.length }}{% else %}{{ field.key|upper }}{% endif %}</span> ({{ t.mm }})
+              <input name="{{ field.key }}" type="number" min="{{ field.min }}" max="{{ field.max }}" value="{{ field.value }}" inputmode="numeric" required>
+            </label>
+          {% endfor %}
+          </div>
+          <small id="sheet-example">{{ t.example }}</small>
+        {% else %}
+          <input aria-label="{{ t.quantity }}" type="number" name="quantity" min="1" max="100000" value="{{ args.quantity }}" inputmode="numeric" required>
+        {% endif %}
+      </fieldset>
+      <button id="sheet-submit" class="btn">{{ t.calculate }}</button>
+    </form>
+    <aside id="sheet-result" class="card">
+      <div class="sheet-preview" hidden>
+        <div class="sheet-between"><span id="sheet-code"></span><b id="sheet-rate"></b></div>
+        <svg viewBox="0 0 400 164" aria-hidden="true" id="sheet-picture">
+          <defs>
+            <linearGradient id="sheet-light" x2="0.9" y2="0.4">
+              <stop stop-color="#fff" stop-opacity=".32"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/>
+              <stop offset=".9" stop-color="#0e171d" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity=".09"/>
+            </linearGradient>
+          </defs>
+          <g id="sheet-drawing"></g>
+        </svg>
+        {% if choices %}<div class="sheet-between"><span>{{ t.blank }}</span><b id="sheet-unfolded"></b></div>{% endif %}
+      </div>
+      <div class="sheet-info">
+        <div id="sheet-error" role="alert"{% if not error %} hidden{% endif %}>{{ error|default:"" }}</div>
+        {% if choices %}
+        <div id="sheet-prices"{% if not result %} hidden{% endif %}>
+          <div class="sheet-between sheet-total" aria-live="polite" aria-atomic="true">
+            <strong>{{ t.estimate }}</strong><output id="total">{{ result.total }} ₾</output>
+          </div>
+          <div class="sheet-between"><span>{{ t.unit }}</span><b id="unit">{{ result.unit }} ₾</b></div>
+          <div class="sheet-between"><span>{{ t.metal }} <small id="area"></small></span><b id="metal">{{ result.material }} ₾</b></div>
+          <div class="sheet-between"><span>{{ t.work }} <small>≈ {{ labour|floatformat:2 }} ₾/{{ t.m }}</small></span><b id="work">{{ result.work }} ₾</b></div>
+          <details class="sheet-cut">
+            <summary>{{ t.cuts }}</summary>
+            <div id="sheet-bar" hidden aria-hidden="true"></div>
+            <div class="sheet-between"><span>{{ t.strips }}</span><b id="strips">{{ result.strips }}</b></div>
+            <div class="sheet-between"><span>{{ t.trim }}</span><b id="trim">{{ result.trim }} {{ t.mm }}</b></div>
+            <div class="sheet-between"><span>{{ t.sheets }}</span><b id="sheets">{{ result.sheets }}</b></div>
+            <div class="sheet-between"><span>{{ t.whole }}</span><b id="whole">{{ result.whole }} ₾</b></div>
+          </details>
+          <small>{{ t.rule }}</small>
+        </div>
+        {% else %}<p>{{ t.manual }}</p>{% endif %}
+        {% if quote_enabled %}
+          <a class="btn" id="sheet-quote"{% if quote_link %} href="{{ quote_link }}"{% else %} hidden{% endif %}>{{ t.request }}</a>
+        {% else %}
+          <a class="btn" href="tel:{{ phone }}">{{ copy.call }}</a>
+          <details id="selection-summary" hidden><summary>{{ t.summary }}</summary><p></p></details>
+        {% endif %}
+        <small>{{ t.notice }}</small>
+      </div>
+    </aside>
+  </div>
+</section>
+{{ config|json_script:"sheet-config" }}
+{% include "public/sheet_script.html" %}
+{% endblock %}

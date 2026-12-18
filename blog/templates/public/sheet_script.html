@@ -1,0 +1,195 @@
+<script>
+(() => {
+  "use strict";
+  const byId = id => document.getElementById(id);
+  const {catalogue, keys, labels: t, rate, quote, default: first} = JSON.parse(byId("sheet-config").textContent);
+  const form = byId("sheet-form"), fields = form.elements;
+  const finish = byId("sheet-finish"), gauge = byId("sheet-gauge"), stock = byId("sheet-stock");
+  const palette = byId("sheet-palette"), quoteLink = byId("sheet-quote");
+  const variants = Object.keys(catalogue);
+  const locale = document.documentElement.lang;
+  const amount = new Intl.NumberFormat(locale, {minimumFractionDigits:2, maximumFractionDigits:2});
+  const measure = new Intl.NumberFormat(locale, {maximumFractionDigits:6});
+  const money = tetri => amount.format(tetri / 100) + " ₾";
+  const mm = n => n + " " + t.mm;
+  const perArea = n => money(n) + "/" + t.m + "²";
+  const profile = () => fields.profile ? fields.profile.value : "";
+  const label = (id, value) => { byId(id).textContent = value; };
+  let colour = catalogue[fields.sheet.value].ral;
+
+  function options(input, values, selected) {
+    input.replaceChildren(...values.map(v => new Option(mm(v),v)));
+    if (values.includes(selected)) input.value = selected;
+    input.disabled = values.length === 1;
+  }
+
+  function filter() {
+    const rows = variants.filter(id => catalogue[id].finish === finish.value);
+    const values = (ids,key) => [...new Set(ids.map(id => catalogue[id][key]))];
+    const gauges = values(rows,"thickness");
+    options(gauge, gauges, gauges.includes(gauge.value) ? gauge.value : "0.50");
+    const sizes = rows.filter(id => catalogue[id].thickness === gauge.value);
+    options(stock, values(sizes,"width"), Number(stock.value));
+    const ids = sizes.filter(id => catalogue[id].width === Number(stock.value))
+                     .sort((a,b) => catalogue[a].ral.localeCompare(catalogue[b].ral));
+    const selected = ids.find(id => catalogue[id].ral === colour) || ids[0];
+    fields.sheet.value = selected;
+    palette.replaceChildren();
+    byId("sheet-colours").hidden = finish.value === "zinc";
+    if (finish.value !== "zinc") {
+      colour = catalogue[selected].ral;
+      for (const id of ids) {
+        const row = catalogue[id];
+        const tile = document.createElement("label");
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "swatch";
+        radio.value = id;
+        radio.checked = id === selected;
+        radio.setAttribute("aria-label", "RAL " + row.ral + ", " + perArea(row.rate));
+        const chip = document.createElement("span"), sample = document.createElement("span");
+        chip.className = "chip";
+        sample.className = "sample";
+        sample.style.setProperty("--colour",row.hex);
+        const price = document.createElement("small");
+        price.textContent = money(row.rate);
+        chip.append(sample, row.ral, price);
+        tile.append(radio,chip);
+        palette.append(tile);
+      }
+    }
+    update();
+  }
+
+  // Draw the chosen profile as a folded strip. Letters refer to the input fields.
+  function draw(shape, hex) {
+    const points = {
+      ridge: [[34,130],[136,48],[238,130]],
+      flat: [[43,125],[239,125]],
+      l: [[48,57],[48,131],[223,131]],
+      u: [[42,60],[42,130],[229,130],[229,60]],
+      z: [[39,59],[139,59],[139,132],[235,132]]
+    }[shape || "flat"];
+    const drawing = byId("sheet-drawing");
+    drawing.replaceChildren();
+    function append(tag, attrs) {
+      const element = document.createElementNS("http://www.w3.org/2000/svg",tag);
+      for (const [name,value] of Object.entries(attrs)) element.setAttribute(name,value);
+      drawing.append(element);
+      return element;
+    }
+    for (let i=1; i<points.length; i++) {
+      const [x,y] = points[i-1], [u,v] = points[i];
+      const face = [[x,y],[u,v],[u+116,v-29],[x+116,y-29]].join(" ");
+      append("polygon",{points:face, fill:hex, stroke:"#c0cbd2", "stroke-width":1.2});
+      append("polygon",{points:face, fill:"url(#sheet-light)"});
+      if (i===2) append("polygon",{points:face,fill:"#000",opacity:".15"});
+    }
+    append("polyline",{points:points.join(" "),fill:"none",stroke:"#f5f6dd","stroke-width":2.4});
+    if (!shape) return;
+    for (let i=1; i<points.length; i++) {
+      const [x,y] = points[i-1], [u,v] = points[i];
+      append("text",{x:(x+u)/2-(x===u?14:0),y:(y+v)/2+(x===u?5:20),
+        fill:"#f4f6c7","font-size":15,"font-weight":700,"text-anchor":"middle"}).textContent = "ABC"[i-1];
+    }
+  }
+
+  function update() {
+    const sheet = catalogue[fields.sheet.value], shape = profile(), parts = keys[shape] || [];
+    const code = (sheet.ral === "-" ? t.zinc : "RAL " + sheet.ral) + " · " + mm(sheet.thickness);
+    label("sheet-code",code);
+    label("sheet-rate",perArea(sheet.rate));
+    label("sheet-ral","RAL " + sheet.ral + " · " + perArea(sheet.rate));
+    draw(shape,sheet.hex);
+    for (const element of form.querySelectorAll("[data-side]")) {
+      const key = element.dataset.side;
+      element.hidden = !parts.includes(key);
+      fields.namedItem(key).disabled = element.hidden;
+      if (key === "a") element.querySelector("span").textContent = shape === "flat" ? t.blank : "A";
+    }
+    const measured = parts.filter(k => k !== "length");
+    const width = measured.reduce((n,k) => n + fields.namedItem(k).valueAsNumber, 0);
+    const quantity = fields.quantity.valueAsNumber;
+    const valid = ["quantity", ...parts].every(k => fields.namedItem(k).validity.valid && /^\d{1,6}$/.test(fields.namedItem(k).value));
+    const error = !valid ? t.invalid : width > sheet.width ? t.no_fit : "";
+    label("sheet-error",error);
+    byId("sheet-error").hidden = !error;
+    if (shape) {
+      label("sheet-unfolded",Number.isFinite(width) ? mm(width) + " / " + mm(sheet.width) : "—");
+      byId("sheet-prices").hidden = !!error;
+      label("quick-total","—");
+    }
+    if (quoteLink) {
+      quoteLink.hidden = !!error;
+      quoteLink.removeAttribute("href");
+    } else {
+      byId("selection-summary").hidden = !!error;
+    }
+    document.querySelectorAll(".languages a").forEach(link => { link.search = ""; });
+    if (error) return;
+    const params = new URLSearchParams({sheet:fields.sheet.value, profile:shape, quantity});
+    for (const key of parts) params.set(key, fields.namedItem(key).value);
+    document.querySelectorAll(".languages a").forEach(link => { link.search = params.toString(); });
+    if (quoteLink) {
+      quoteLink.href = quote + "?" + params;
+    } else {
+      const details = [fields.sheet.selectedOptions[0].textContent];
+      if (shape) details.push(fields.profile.selectedOptions[0].textContent);
+      for (const k of parts) details.push((k==="length" ? t.length : k.toUpperCase()) + " " + mm(fields.namedItem(k).value));
+      details.push(t.quantity + " × " + quantity);
+      byId("selection-summary").querySelector("p").textContent = details.join(" · ");
+    }
+    if (!shape) return;
+    // Keep tetri as integers until each line is rounded, as in Selection.estimate().
+    const length = fields.namedItem("length").valueAsNumber;
+    const strips = Math.floor(sheet.width / width), sheets = Math.ceil(quantity / strips);
+    const area = width * length * quantity;
+    const metal = Math.round(area * sheet.rate / 1e6);
+    const work = Math.round(length * quantity * rate / 1000);
+    const unit = Math.round((width * length * sheet.rate + length * rate * 1000) / 1e6);
+    label("area","· " + measure.format(area / 1e6) + " " + t.m + "²");
+    label("total",money(metal+work));
+    label("quick-total",money(metal+work));
+    label("unit",money(unit));
+    label("metal",money(metal));
+    label("work",money(work));
+    label("strips",strips);
+    label("trim",mm(sheet.width % width));
+    label("sheets",sheets);
+    label("whole",money(Math.round(sheet.width * length * sheets * sheet.rate / 1e6)+work));
+    const bar = byId("sheet-bar"), piece = document.createElement("div");
+    piece.style.width = (100 * strips * width / sheet.width) + "%";
+    piece.style.background = "linear-gradient(to right, " + sheet.hex + " calc(100% - 1px), #fff 0) 0 0 / " + (100/strips) + "% 100%";
+    bar.replaceChildren(piece);
+    bar.hidden = false;
+  }
+
+  function start() {
+    const initial = catalogue[fields.sheet.value] || catalogue[first];
+    finish.value = initial.finish;
+    gauge.replaceChildren(new Option("",initial.thickness));
+    stock.replaceChildren(new Option("",initial.width));
+    colour = initial.ral;
+    filter();
+    byId("sheet-basic").hidden = byId("sheet-submit").hidden = true;
+    byId("sheet-filters").hidden = document.querySelector(".sheet-preview").hidden = false;
+    const quick = document.querySelector(".sheet-mobile-price");
+    if (quick) quick.hidden = false;
+  }
+  for (const input of [finish,gauge,stock]) input.addEventListener("change",filter);
+  palette.addEventListener("change",e => {
+    fields.sheet.value = e.target.value;
+    colour = catalogue[e.target.value].ral;
+    update();
+  });
+  if (fields.profile) fields.profile.addEventListener("change",update);
+  for (const input of form.querySelectorAll("input[type=number]")) input.addEventListener("input",update);
+  form.addEventListener("submit",e => {
+    e.preventDefault();
+    update();
+    byId("sheet-result").scrollIntoView();
+  });
+  window.addEventListener("pageshow",e => { if (e.persisted) start(); });
+  start();
+})();
+</script>

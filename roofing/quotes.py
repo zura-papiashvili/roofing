@@ -10,6 +10,7 @@ from django.views.decorators.http import require_http_methods
 from django.views.decorators.cache import never_cache
 from .public_seo import page, products, catalogue_path
 from .notifications import notify_quote
+from .sheet_calculator import quote_initial
 from store.models import QuoteRequest, Customer
 from store.configurator import configuration
 
@@ -123,7 +124,8 @@ def quote(request, lang="ka", slug=None):
     enabled = getattr(settings, "QUOTE_REQUESTS_ENABLED", False) and not settings.LIMONA_DEV_MODE
     product = get_object_or_404(products(), slug=slug) if slug else None
     product_name = getattr(product, "name_" + lang) if product else ""
-    form = QuoteForm(request.POST if request.method == "POST" else None, lang=lang, product=product)
+    initial = quote_initial(request.GET, product, lang) if request.method == "GET" else {}
+    form = QuoteForm(request.POST if request.method == "POST" else None, lang=lang, product=product, initial=initial)
     message = ""
     saved = request.session.pop("quote_success", False) if request.method == "GET" and enabled else False
     if request.method == "POST":
