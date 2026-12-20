@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from store.models import CraftsmanSurvey, CatalogueProduct, DailyPublicEvent, WorkshopVisit, CatalogueCategory, QuoteRequest, Customer, Prospect, McpWriteAudit, McpGrant
 from .craftsman_survey import draft_summary
+from .offers import offer_links
 from .mcp_oauth import authenticated, origin, reply
 from .mcp_write import SPECS, WRITE_NAMES, invoke_write, PROSPECT_FIELDS, ID
 
@@ -35,7 +36,7 @@ TOOLS=[
     tool("list_prospects","Search private potential clients and construction projects, filter by source, priority, status or stage, newest first.",{"offset":{"type":"integer","minimum":0,"maximum":100000},"limit":{"type":"integer","minimum":1,"maximum":100},"query":{"type":"string","maxLength":250},**{key:PROSPECT_FIELDS[key] for key in ("source","priority","status","stage","category")}}),
     tool("get_prospect","Read one private potential client, including contact and source data.",{"prospect_id":ID},["prospect_id"]),
 ]
-OFFER_FIELDS={"customer_name":{"type":"string","maxLength":100},"phone":{"type":"string","maxLength":32},"customer_type":{"type":"string","enum":["private","company"]},"items":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{**{k:v for k,v in TOOLS[1]["inputSchema"]["properties"].items() if k!="customer_type"},"name":{"type":"string","maxLength":160}},"required":["sheet","profile","a","length","name"],"additionalProperties":False}}}
+OFFER_FIELDS={"customer_name":{"type":"string","maxLength":100},"phone":{"type":"string","maxLength":32},"customer_type":{"type":"string","enum":["private","company"]},"items":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{**{k:v for k,v in TOOLS[1]["inputSchema"]["properties"].items() if k!="customer_type"},"name":{"type":"string","maxLength":160},"section":{"type":"string","maxLength":100}},"required":["sheet","profile","a","length","name"],"additionalProperties":False}}}
 OFFER_WRITES={"create_offer","update_offer"}
 TOOLS += [
     tool("create_offer","Save an internal multi-item price offer draft; does not send it.",OFFER_FIELDS,list(OFFER_FIELDS),write=True),
@@ -51,7 +52,7 @@ def integer(args,key,default,min_value,max_value):
     return value
 
 def offer_data(obj):
-    return {"offer_id":obj.pk,"number":f"LIM-{obj.pk:06d}","customer_name":obj.customer_name,"phone":obj.phone,"status":obj.status,"created_at":obj.created_at,"total":obj.quoted_price,**obj.configuration}
+    return {"offer_id":obj.pk,"number":f"LIM-{obj.pk:06d}","customer_name":obj.customer_name,"phone":obj.phone,"status":obj.status,"created_at":obj.created_at,"total":obj.quoted_price,**obj.configuration,**offer_links(obj)}
 
 @transaction.atomic
 def save_offer(name,args,grant):
@@ -71,7 +72,10 @@ def save_offer(name,args,grant):
     for item in items:
         if not isinstance(item,dict) or not isinstance(item.get("name"),str) or not item["name"].strip() or len(item["name"])>160:
             raise ValueError("item")
-        params={k:v for k,v in item.items() if k!="name"}
+        section=item.get("section", "")
+        if not isinstance(section,str) or len(section)>100:
+            raise ValueError("Invalid section")
+        params={k:v for k,v in item.items() if k not in ("name","section")}
         if "customer_type" in params:
             raise ValueError("item")
         result=invoke("calculate_price",{**params,"customer_type":args["customer_type"]})
@@ -228,7 +232,7 @@ def mcp(request):
     if method=="initialize":
         version=params.get("protocolVersion")
         result={"protocolVersion":version if version in VERSIONS else VERSIONS[-1],
-            "capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"limona","version":"1.3.0"}}
+            "capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"limona","version":"1.4.0"}}
     elif method=="ping":
         result={}
     elif method=="tools/list":
@@ -256,3 +260,4 @@ def mcp(request):
     else:
         return rpc_error(id,-32601,"Method not found")
     return reply({"jsonrpc":"2.0","id":id,"result":result})
+

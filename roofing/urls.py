@@ -1,8 +1,10 @@
 from django.urls import path
-from . import public_seo, quotes, sheet_calculator, craftsman_survey, admin_setup, analytics, mcp_oauth, mcp_api, roof_builder
+from . import public_seo, quotes, sheet_calculator, craftsman_survey, admin_setup, analytics, mcp_oauth, mcp_api, roof_builder, offers
 from store.catalogue_admin import catalogue_admin
 
 urlpatterns = [
+    path("offer/<str:token>/", offers.offer_view, name="offer_view"),
+    path("offer/<str:token>/pdf/", offers.offer_pdf, name="offer_pdf"),
     path("mcp", mcp_api.mcp, name="limona_mcp"),
     path("mcp/", mcp_api.mcp),
     path(".well-known/oauth-protected-resource", mcp_oauth.protected_resource),
@@ -33,3 +35,4 @@ for lang, prefix in (("ka", ""), ("ru", "ru/"), ("en", "en/")):
         path(prefix + "products/", public_seo.catalogue, {"lang": lang}, name="catalogue_" + lang),
         path(prefix + "products/<slug:slug>/", public_seo.product, {"lang": lang}, name="product_" + lang),
     ]
+

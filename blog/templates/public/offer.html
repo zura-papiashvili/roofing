@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>{{ offer.number }} | LIMONA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf1f5;color:#1d2c3b;font-family:Arial,sans-serif;line-height:1.6}
+main{max-width:1050px;margin:32px auto;padding:36px;background:white;border-radius:16px}
+header{display:flex;justify-content:space-between;align-items:start;gap:20px}.brand{font-size:30px;letter-spacing:3px;font-weight:bold;color:#233c50}
+h1{font-size:24px;margin-bottom:4px}h2{font-size:18px;margin-top:32px}p{margin:6px 0}.muted{color:#627184;font-size:14px}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0}a,button{display:inline-block;border:0;padding:12px 18px;background:#233c50;color:white;border-radius:8px;text-decoration:none;font-size:14px;cursor:pointer}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:12px;border-bottom:1px solid #dce3eb;vertical-align:top}th{background:#eef3f7}.number{text-align:right;white-space:nowrap}
+.summary{margin:28px 0 16px;padding:20px;background:#f0f5f7;border-radius:10px}.total{font-size:24px;font-weight:bold}
+@media(max-width:600px){main{padding:20px;margin:0;border-radius:0}header{display:block}th,td{padding:9px}h1{font-size:20px}}
+@media print{body{background:white}main{margin:0;padding:0;max-width:none}.actions{display:none}thead{display:table-header-group}tr{break-inside:avoid}.scroll{overflow:visible}}
+</style>
+</head>
+<body><main>
+<header><div><div class="brand">LIMONA</div><p class="muted">სახურავის აქსესუარები</p></div><div><strong>{{ offer.number }}</strong><p class="muted">{{ offer.created_at|date:"d.m.Y" }}</p></div></header>
+<h1>კომერციული შეთავაზება</h1>
+<p>{{ offer.customer_name }}</p>
+{% if offer.draft %}<p class="muted">საორიენტაციო მონახაზი</p>{% endif %}
+<div class="actions"><a href="{{ offer.pdf_url }}">PDF-ის ჩამოტვირთვა</a><button onclick="window.print()">ბეჭდვა</button></div>
+{% for group in offer.groups %}
+<h2>{{ group.name }}</h2><div class="scroll"><table>
+<thead><tr><th>დეტალი / ზომები</th><th class="number">ცალი</th><th class="number">ერთ. ₾</th><th class="number">ჯამი ₾</th></tr></thead>
+<tbody>{% for item in group.items %}
+<tr><td><strong>{{ item.name }}</strong><div class="muted">{{ item.dimensions }}<br>{{ item.material }}<br>გადადება: {{ item.overlap_mm }} მმ</div></td><td class="number">{{ item.quantity }}</td><td class="number">{{ item.unit }}</td><td class="number">{{ item.total }}</td></tr>
+{% endfor %}<tr><td colspan="3"><strong>შუალედური ჯამი</strong></td><td class="number"><strong>{{ group.total|floatformat:2 }} ₾</strong></td></tr></tbody>
+</table></div>
+{% endfor %}
+<div class="summary"><p>მასალა: {{ offer.material_total|floatformat:2 }} ₾</p><p>დამზადება: {{ offer.work_total|floatformat:2 }} ₾</p><p class="total">სულ: {{ offer.total|floatformat:2 }} ₾</p>
+{% if offer.company_discount %}<p class="muted">მასალაზე 10% ფასდაკლება გათვალისწინებულია.</p>{% endif %}</div>
+<p class="muted">ფასი მოიცავს მხოლოდ ჩამოთვლილ დეტალებსა და დამზადებას. მონტაჟი, ტრანსპორტი და გადასახადების პირობები ცალკე დასაზუსტებელია.</p>
+<p class="muted">განახლებულია: {{ offer.updated_at|date:"d.m.Y H:i" }}</p>
+</main></body></html>
