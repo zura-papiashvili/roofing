@@ -207,4 +207,4 @@ LIMONA_TELEGRAM_TOKEN = env("LIMONA_TELEGRAM_TOKEN", default="")
 LIMONA_TELEGRAM_CHAT_ID = env("LIMONA_TELEGRAM_CHAT_ID", default="")
 
 # Provisional fabrication allowance for public estimates, in tetri per linear metre.
-SHEET_FABRICATION_TETRI_PER_M = env.int("SHEET_FABRICATION_TETRI_PER_M", default=200)
+SHEET_FABRICATION_TETRI_PER_M = env.int("SHEET_FABRICATION_TETRI_PER_M", default=500)
