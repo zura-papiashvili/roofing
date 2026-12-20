@@ -1,5 +1,7 @@
 """Stateless, authenticated Streamable HTTP MCP transport."""
 import json
+from decimal import Decimal
+from store.sheets import CATALOGUE, parse_selection, fabrication_rate
 from datetime import timedelta
 from django.db import DatabaseError
 from django.core.exceptions import ValidationError
@@ -20,6 +22,8 @@ def tool(name, description, properties=None, required=None, write=False):
         "securitySchemes":[{"type":"oauth2","scopes":["mcp:read","mcp:write"] if write else ["mcp:read"]}]}
 
 TOOLS=[
+    tool("list_materials","List calculator material IDs, origin, thickness, RAL and retail and company prices in GEL per square metre."),
+    tool("calculate_price","Calculate a linear flashing estimate using the website material catalogue. Dimensions in mm; company discount applies only to material.",{"sheet":{"type":"string"},"profile":{"type":"string","enum":["ridge","l","u","z","flat"]},"a":{"type":"integer","minimum":1,"maximum":1250},"b":{"type":"integer","minimum":1,"maximum":1250},"c":{"type":"integer","minimum":1,"maximum":1250},"length":{"type":"integer","minimum":200,"maximum":15000},"quantity":{"type":"integer","minimum":1,"maximum":100000},"customer_type":{"type":"string","enum":["private","company"]}},["sheet","profile","a","length","quantity","customer_type"]),
     tool("list_craftsman_surveys","List private LIMONA craftsman questionnaires and submission progress."),
     tool("get_craftsman_survey","Read exact submitted answers (or draft if unfinished), including meter and piece prices in GEL. Never treat drafts as confirmed.",{"survey_id":{"type":"integer","minimum":1}},["survey_id"]),
     tool("list_products","List catalogue products, publication status, prices and specifications; includes unpublished drafts.",{"offset":{"type":"integer","minimum":0,"maximum":100000},"limit":{"type":"integer","minimum":1,"maximum":100}}),
@@ -42,6 +46,24 @@ def invoke(name,args):
     schemas={t["name"]:t["inputSchema"] for t in TOOLS}
     if name not in schemas or not isinstance(args,dict) or set(args)-set(schemas[name]["properties"]):
         raise ValueError("Unknown tool or arguments")
+    if name=="list_materials":
+        return {"currency":"GEL","fabrication_per_m":Decimal(fabrication_rate())/100,"materials":[{"id":key,**{k:v for k,v in row.items() if k not in ("rate","hex")},"retail_per_m2":Decimal(row["rate"])/100,"company_per_m2":Decimal(row["rate"])*Decimal("0.009")} for key,row in CATALOGUE.items()]}
+    if name=="calculate_price":
+        customer=args.get("customer_type")
+        if customer not in ("private","company") or not isinstance(args.get("sheet"),str) or not isinstance(args.get("profile"),str):
+            raise ValueError("Invalid selection")
+        params={k:str(v) for k,v in args.items() if k!="customer_type"}
+        for k in ("a","b","c","length","quantity"):
+            if k in args and type(args[k]) is not int:
+                raise ValueError("Invalid dimension")
+        selection=parse_selection(params)
+        if not selection.profile:
+            raise ValueError("Invalid profile")
+        from dataclasses import replace
+        retail=selection.estimate()
+        discounted=replace(selection,sheet={**selection.sheet,"rate":Decimal(selection.sheet["rate"])*Decimal("0.9")}).estimate()
+        result=discounted if customer=="company" else retail
+        return {"currency":"GEL","customer_type":customer,"sheet":args["sheet"],"quantity":selection.quantity,"area_m2":Decimal(selection.width*selection.dimensions["length"]*selection.quantity)/1000000,"fabrication_per_m":Decimal(fabrication_rate())/100,"material_purchase_estimate":discounted["material"],"material_margin_before_other_costs":result["material"]-discounted["material"],**result}
     if name=="list_craftsman_surveys":
         return {"surveys":list(CraftsmanSurvey.objects.order_by("-created_at").values("id","label","active","created_at","draft_saved_at","submitted_at")[:100])}
     if name=="get_craftsman_survey":
