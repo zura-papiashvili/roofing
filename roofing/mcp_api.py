@@ -3,13 +3,13 @@ import json
 from decimal import Decimal
 from store.sheets import CATALOGUE, parse_selection, fabrication_rate
 from datetime import timedelta
-from django.db import DatabaseError
+from django.db import DatabaseError, transaction
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Sum, Q
 from django.http import HttpResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from store.models import CraftsmanSurvey, CatalogueProduct, DailyPublicEvent, WorkshopVisit, CatalogueCategory, QuoteRequest, Customer, Prospect
+from store.models import CraftsmanSurvey, CatalogueProduct, DailyPublicEvent, WorkshopVisit, CatalogueCategory, QuoteRequest, Customer, Prospect, McpWriteAudit, McpGrant
 from .craftsman_survey import draft_summary
 from .mcp_oauth import authenticated, origin, reply
 from .mcp_write import SPECS, WRITE_NAMES, invoke_write, PROSPECT_FIELDS, ID
@@ -35,6 +35,14 @@ TOOLS=[
     tool("list_prospects","Search private potential clients and construction projects, filter by source, priority, status or stage, newest first.",{"offset":{"type":"integer","minimum":0,"maximum":100000},"limit":{"type":"integer","minimum":1,"maximum":100},"query":{"type":"string","maxLength":250},**{key:PROSPECT_FIELDS[key] for key in ("source","priority","status","stage","category")}}),
     tool("get_prospect","Read one private potential client, including contact and source data.",{"prospect_id":ID},["prospect_id"]),
 ]
+OFFER_FIELDS={"customer_name":{"type":"string","maxLength":100},"phone":{"type":"string","maxLength":32},"customer_type":{"type":"string","enum":["private","company"]},"items":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{**{k:v for k,v in TOOLS[1]["inputSchema"]["properties"].items() if k!="customer_type"},"name":{"type":"string","maxLength":160}},"required":["sheet","profile","a","length","quantity","name"],"additionalProperties":False}}}
+OFFER_WRITES={"create_offer","update_offer"}
+TOOLS += [
+    tool("create_offer","Save an internal multi-item price offer draft; does not send it.",OFFER_FIELDS,list(OFFER_FIELDS),write=True),
+    tool("update_offer","Replace an unsent offer draft with recalculated items.",{"offer_id":ID,**OFFER_FIELDS},["offer_id",*OFFER_FIELDS],write=True),
+    tool("get_offer","Read a saved internal offer.",{"offer_id":ID},["offer_id"]),
+    tool("list_offers","List internal offer drafts.",{"limit":{"type":"integer","minimum":1,"maximum":100}}),
+]
 TOOLS += [tool(name,description,props,required,write=True) for name,description,props,required in SPECS]
 def integer(args,key,default,min_value,max_value):
     value=args.get(key,default)
@@ -42,10 +50,60 @@ def integer(args,key,default,min_value,max_value):
         raise ValueError("Invalid "+key)
     return value
 
+def offer_data(obj):
+    return {"offer_id":obj.pk,"number":f"LIM-{obj.pk:06d}","customer_name":obj.customer_name,"phone":obj.phone,"status":obj.status,"created_at":obj.created_at,"total":obj.quoted_price,**obj.configuration}
+
+@transaction.atomic
+def save_offer(name,args,grant):
+    grant=McpGrant.objects.select_for_update().filter(pk=grant.pk,revoked=False,user__is_active=True,user__is_superuser=True,user__is_staff=True).first()
+    if not grant or "mcp:write" not in grant.scopes.split():
+        raise ValueError("Write access required")
+    required=set(OFFER_FIELDS)|({"offer_id"} if name=="update_offer" else set())
+    if not isinstance(args,dict) or set(args)!=required:
+        raise ValueError("Invalid fields")
+    for key,n in (("customer_name",100),("phone",32)):
+        if not isinstance(args[key],str) or not args[key].strip() or len(args[key])>n:
+            raise ValueError(key)
+    items=args["items"]
+    if not isinstance(items,list) or not 1<=len(items)<=100:
+        raise ValueError("items")
+    lines=[]
+    for item in items:
+        if not isinstance(item,dict) or not isinstance(item.get("name"),str) or not item["name"].strip() or len(item["name"])>160:
+            raise ValueError("item")
+        params={k:v for k,v in item.items() if k!="name"}
+        if "customer_type" in params:
+            raise ValueError("item")
+        result=invoke("calculate_price",{**params,"customer_type":args["customer_type"]})
+        lines.append({"input":item,"material_spec":{k:v for k,v in CATALOGUE[item["sheet"]].items() if k!="hex"},"estimate":{k:v for k,v in result.items() if k not in ("material_purchase_estimate","material_margin_before_other_costs")}})
+    total=sum(line["estimate"]["total"] for line in lines)
+    from django.core.serializers.json import DjangoJSONEncoder
+    config=json.loads(json.dumps({"kind":"mcp_offer","customer_type":args["customer_type"],"items":lines,"currency":"GEL"},cls=DjangoJSONEncoder))
+    obj=QuoteRequest(locale="ka",status="new") if name=="create_offer" else QuoteRequest.objects.select_for_update().filter(pk=integer(args,"offer_id",None,1,2147483647),configuration__kind="mcp_offer",status="new",telegram_sent_at__isnull=True).first()
+    if obj is None:
+        raise ValueError("Draft not found")
+    obj.customer_name=args["customer_name"].strip()
+    obj.phone=args["phone"].strip()
+    obj.product_name="კომერციული შეთავაზება"
+    obj.quantity=sum(item["quantity"] for item in items)
+    obj.configuration=config
+    obj.quoted_price=total
+    obj.full_clean()
+    obj.save()
+    McpWriteAudit.objects.create(grant=grant,tool=name,target=str(obj.pk))
+    return offer_data(obj)
+
 def invoke(name,args):
     schemas={t["name"]:t["inputSchema"] for t in TOOLS}
     if name not in schemas or not isinstance(args,dict) or set(args)-set(schemas[name]["properties"]):
         raise ValueError("Unknown tool or arguments")
+    if name=="get_offer":
+        obj=QuoteRequest.objects.filter(pk=integer(args,"offer_id",None,1,2147483647),configuration__kind="mcp_offer").first()
+        if obj is None:
+            raise ValueError("Offer not found")
+        return offer_data(obj)
+    if name=="list_offers":
+        return {"offers":[offer_data(obj) for obj in QuoteRequest.objects.filter(configuration__kind="mcp_offer")[:integer(args,"limit",20,1,100)]]}
     if name=="list_materials":
         return {"currency":"GEL","fabrication_per_m":Decimal(fabrication_rate())/100,"materials":[{"id":key,**{k:v for k,v in row.items() if k not in ("rate","hex")},"retail_per_m2":Decimal(row["rate"])/100,"company_per_m2":Decimal(row["rate"])*Decimal("0.009")} for key,row in CATALOGUE.items()]}
     if name=="calculate_price":
@@ -158,7 +216,7 @@ def mcp(request):
     if method=="initialize":
         version=params.get("protocolVersion")
         result={"protocolVersion":version if version in VERSIONS else VERSIONS[-1],
-            "capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"limona","version":"1.2.0"}}
+            "capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"limona","version":"1.3.0"}}
     elif method=="ping":
         result={}
     elif method=="tools/list":
@@ -169,7 +227,9 @@ def mcp(request):
             args=params.get("arguments",{})
             if not isinstance(name,str):
                 raise ValueError("Invalid tool")
-            if name in WRITE_NAMES:
+            if name in OFFER_WRITES:
+                data=save_offer(name,args,grant)
+            elif name in WRITE_NAMES:
                 if "mcp:write" not in grant.scopes.split():
                     return reply({"error":"insufficient_scope"},403)
                 data=invoke_write(name,args,grant)
