@@ -1,19 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "django",
-  "regions": [
-    "fra1"
-  ],
+  "regions": ["fra1"],
   "buildCommand": "python scripts/vercel_migrate.py",
   "git": {
-    "deploymentEnabled": {
-      "*": false,
-      "main": true
-    }
+    "deploymentEnabled": {"*": false, "main": true}
   },
   "functions": {
     "roofing/wsgi.py": {
-      "includeFiles": "{templates,blog/templates,store/templates}/**"
+      "includeFiles": "{templates,blog/templates,store/templates,roofing/fonts}/**"
     }
   }
 }
