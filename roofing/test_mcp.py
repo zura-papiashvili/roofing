@@ -47,8 +47,8 @@ class McpTests(TestCase):
         self.assertEqual(self.exchange(client_id,code).status_code,400)
         self.assertEqual(self.rpc("initialize",{"protocolVersion":"2025-06-18"},access).json()["result"]["protocolVersion"],"2025-06-18")
         tools=self.rpc("tools/list",token=access).json()["result"]["tools"]
-        self.assertEqual(len(tools),16)
-        self.assertEqual(sum(t["annotations"]["readOnlyHint"] for t in tools),8)
+        self.assertEqual(len(tools),20)
+        self.assertEqual(sum(t["annotations"]["readOnlyHint"] for t in tools),10)
         self.assertEqual(self.rpc("tools/call",{"name":"record_workshop_visit","arguments":{"source":"google","ordered":True}},access).status_code,403)
         survey=CraftsmanSurvey.objects.create(label="Test",submitted_at=timezone.now(),answers={"products":[{"name":"Test ridge","meter":"12.50"}]})
         result=self.rpc("tools/call",{"name":"get_craftsman_survey","arguments":{"survey_id":survey.pk}},access).json()["result"]
@@ -126,3 +126,37 @@ class McpTests(TestCase):
         accepted=browser.post("/mcp/authorize",payload,HTTP_ORIGIN="https://limona.ge",**headers)
         self.assertEqual(accepted.status_code,302)
         self.assertIn("mcp:write",McpGrant.objects.get().scopes)
+
+
+    def test_prospect_tools(self):
+        from store.models import Prospect, McpWriteAudit
+        cid=self.register()["client_id"]
+        access=self.exchange(cid,self.authorize(cid,write=True)).json()["access_token"]
+        def call(name,args):
+            return self.rpc("tools/call",{"name":name,"arguments":args},access).json()["result"]
+        def data(name,args):
+            result=call(name,args)
+            self.assertFalse(result.get("isError",False),result)
+            return json.loads(result["content"][0]["text"])
+        lead={"company":"Test Roofing","project":"Warehouse","source":"private_tender","source_reference":"T123","source_url":"https://example.com/tender","source_date":"2026-12-01","deadline":"2027-01-01","priority":"high","email":"info@example.com"}
+        first=data("create_prospect",lead)
+        self.assertTrue(first["created"])
+        pk=first["id"]
+        second=data("create_prospect",lead)
+        self.assertEqual(second["id"],pk)
+        self.assertTrue(second["duplicate"])
+        self.assertEqual(Prospect.objects.count(),1)
+        self.assertEqual(data("list_prospects",{"query":"warehouse","priority":"high"})["total"],1)
+        self.assertEqual(data("list_prospects",{"status":"won"})["total"],0)
+        self.assertEqual(data("get_prospect",{"prospect_id":pk})["source_reference"],"T123")
+        data("update_prospect",{"prospect_id":pk,"status":"contacted","follow_up":"2026-12-24"})
+        self.assertEqual(data("get_prospect",{"prospect_id":pk})["status"],"contacted")
+        self.assertTrue(call("update_prospect",{"prospect_id":pk,"deadline":"invalid"})["isError"])
+        self.assertTrue(call("create_prospect",{"company":" ","source":"other"})["isError"])
+        self.assertTrue(call("create_prospect",{"company":"Test","source":"other","source_url":"ftp://example.com"})["isError"])
+        self.assertEqual(McpWriteAudit.objects.filter(tool__in=["create_prospect","update_prospect"]).count(),2)
+        self.client.logout()
+        other=self.register()["client_id"]
+        read=self.exchange(other,self.authorize(other)).json()["access_token"]
+        self.assertEqual(self.rpc("tools/call",{"name":"create_prospect","arguments":lead},read).status_code,403)
+        self.assertEqual(self.rpc("tools/call",{"name":"list_prospects","arguments":{}},read).status_code,200)
