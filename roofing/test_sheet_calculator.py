@@ -15,12 +15,19 @@ EXAMPLE = {"sheet": DEFAULT_SHEET, "profile": "ridge", "a": "165", "b": "165",
 class SheetPrices(SimpleTestCase):
     def test_only_actual_combinations(self):
         coloured = [v for v in CATALOGUE.values() if v["ral"] != "-"]
-        self.assertEqual(len(coloured), 43)
-        self.assertEqual(len({v["ral"] for v in coloured}), 10)
+        self.assertEqual(len(coloured), 46)
+        self.assertEqual(len({v["ral"] for v in coloured}), 11)
         self.assertEqual({v["width"] for v in coloured}, {1250})
         self.assertEqual(len(CATALOGUE) - len(coloured), 18)
         self.assertEqual(CATALOGUE["texture-50-1250-7016"]["rate"], 1510)
         self.assertEqual(CATALOGUE["gloss-50-1250-7024"]["rate"], 1410)
+        self.assertEqual(CATALOGUE["gloss-35-1250-7024"]["rate"], 980)
+        self.assertEqual(CATALOGUE["gloss-40-1250-7024"]["rate"], 1130)
+        self.assertEqual(CATALOGUE["gloss-45-1250-7024"]["rate"], 1270)
+        self.assertEqual(CATALOGUE["texture-45-1250-7016"]["rate"], 1370)
+        self.assertEqual(CATALOGUE["gloss-45-1250-5002"]["origin"], "cn")
+        self.assertEqual(CATALOGUE["gloss-45-1250-9006-kr"]["rate"], 1990)
+        self.assertEqual(CATALOGUE["texture-45-1250-9006-kr"]["origin"], "kr")
         self.assertNotIn("texture-35-1250-3005", CATALOGUE)
         self.assertNotIn("zinc-50-1000--", CATALOGUE)
         for key in CATALOGUE:

@@ -21,6 +21,9 @@ LABELS = {
     "gloss": ("პრიალა", "Глянцевый", "Gloss"),
     "texture": ("ხაოიანი", "Текстурный", "Textured"),
     "zinc": ("მოთუთიებული", "Оцинкованный", "Galvanised"),
+    "origin": ("ნედლეულის ქვეყანა", "Страна сырья", "Raw material origin"),
+    "cn": ("ჩინეთი", "Китай", "China"),
+    "kr": ("სამხრეთ კორეა", "Южная Корея", "South Korea"),
     "thickness": ("სისქე", "Толщина", "Thickness"),
     "stock": ("ფურცლის სიგანე", "Ширина листа", "Sheet width"),
     "colour": ("ფერი", "Цвет", "Colour"),
@@ -77,7 +80,7 @@ def quote_initial(params, product, lang):
     sheet = choice.sheet
     initial = {
         "quantity": choice.quantity,
-        "material": f"{t['material']} · {t[sheet['finish']]} · {sheet['width']} {t['mm']}",
+        "material": f"{t['material']} · {t[sheet['finish']]} · {sheet['width']} {t['mm']} · {t[sheet['origin']]}",
         "thickness": f"{sheet['thickness']} {t['mm']}",
         "color": "RAL " + sheet["ral"] if sheet["ral"] != "-" else "",
     }
@@ -125,7 +128,7 @@ def calculator(request, lang="ka", slug=None):
     def sheet_option(key, row):
         colour = "" if row["ral"] == "-" else " RAL " + row["ral"]
         caption = (f"{t[row['finish']]}{colour} · {row['thickness']} × {row['width']} "
-                   f"{t['mm']} · {row['rate'] / 100:.2f} ₾/{t['m']}²")
+                   f"{t['mm']} · {t[row['origin']]} · {row['rate'] / 100:.2f} ₾/{t['m']}²")
         return (key, caption)
 
     fields = [{"key": key, "value": args[key], "min": low, "max": high}

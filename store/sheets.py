@@ -7,15 +7,19 @@ from django.conf import settings
 from .configurator import KEYS
 
 
-# Snapshot 2026-12-18. Exclude fixed-size packs sold in different units.
+# Snapshot 2026-12-20. Exclude fixed-size packs sold in different units.
 # Each row is (finish, thickness in hundredths of a mm, width in mm, rate, colours).
 ROWS = (
-    ("gloss", 35, 1250, 960, "3005 6005 7024 8019 9002 9006"),
-    ("gloss", 40, 1250, 1100, "3005 6005 7024 8004 8019 9006"),
-    ("gloss", 45, 1250, 1240, "3005 5005 6005 7016 7024 8004 8019 9006"),
+    ("gloss", 35, 1250, 960, "3005 6005 8019 9002 9006"),
+    ("gloss", 35, 1250, 980, "7024"),
+    ("gloss", 40, 1250, 1100, "3005 6005 8004 8019 9006"),
+    ("gloss", 40, 1250, 1130, "7024"),
+    ("gloss", 45, 1250, 1240, "3005 5002 5005 6005 8004 8019 9006"),
+    ("gloss", 45, 1250, 1270, "7016 7024"),
     ("gloss", 50, 1250, 1380, "3005 5005 6005 8004 8019 9006"),
     ("gloss", 50, 1250, 1410, "7016 7024"),
-    ("texture", 45, 1250, 1340, "3005 6005 7016 7024 8004 8019 9005"),
+    ("texture", 45, 1250, 1340, "3005 6005 8004 8019 9005"),
+    ("texture", 45, 1250, 1370, "7016 7024"),
     ("texture", 50, 1250, 1480, "3005 6005 8004 8019 9005 9006"),
     ("texture", 50, 1250, 1510, "7016 7024"),
     ("zinc", 30, 1250, 920, "-"),
@@ -40,7 +44,7 @@ ROWS = (
 
 # Screen approximations, not colour standards.
 SWATCHES = {
-    "3005": "#5e202c", "5005": "#005387", "6005": "#124638",
+    "3005": "#5e202c", "5002": "#20214f", "5005": "#005387", "6005": "#124638",
     "7016": "#383e42", "7024": "#484b52", "8004": "#924e36",
     "8019": "#413a3a", "9002": "#d8d9cd", "9005": "#17191b",
     "9006": "#a5a8a7", "-": "#bac4ca",
@@ -48,10 +52,16 @@ SWATCHES = {
 CATALOGUE = {
     f"{finish}-{gauge}-{width}-{ral}": {
         "finish": finish, "thickness": f"{gauge / 100:.2f}", "width": width,
-        "ral": ral, "hex": SWATCHES[ral], "rate": rate,
+        "ral": ral, "hex": SWATCHES[ral], "rate": rate, "origin": "cn",
     }
     for finish, gauge, width, rate, codes in ROWS for ral in codes.split()
 }
+# Premium raw material variants, kept distinct from the existing keys.
+for finish, rate in (("gloss", 1990), ("texture", 2100)):
+    CATALOGUE[f"{finish}-45-1250-9006-kr"] = {
+        "finish": finish, "thickness": "0.45", "width": 1250, "ral": "9006",
+        "hex": SWATCHES["9006"], "rate": rate, "origin": "kr",
+    }
 DEFAULT_SHEET = "texture-50-1250-9005"
 # These linear flashings can be estimated from an already measured blank.
 BLANK_PRODUCTS = {"valley", "verge", "eaves", "parapet", "window-sill"}

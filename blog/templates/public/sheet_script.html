@@ -5,6 +5,7 @@
   const {catalogue, keys, labels: t, rate, quote, default: first} = JSON.parse(byId("sheet-config").textContent);
   const form = byId("sheet-form"), fields = form.elements;
   const finish = byId("sheet-finish"), gauge = byId("sheet-gauge"), stock = byId("sheet-stock");
+  const origin = byId("sheet-origin");
   const palette = byId("sheet-palette"), quoteLink = byId("sheet-quote");
   const variants = Object.keys(catalogue);
   const locale = document.documentElement.lang;
@@ -17,15 +18,17 @@
   const label = (id, value) => { byId(id).textContent = value; };
   let colour = catalogue[fields.sheet.value].ral;
 
-  function options(input, values, selected) {
-    input.replaceChildren(...values.map(v => new Option(mm(v),v)));
+  function options(input, values, selected, caption = mm) {
+    input.replaceChildren(...values.map(v => new Option(caption(v),v)));
     if (values.includes(selected)) input.value = selected;
     input.disabled = values.length === 1;
   }
 
   function filter() {
-    const rows = variants.filter(id => catalogue[id].finish === finish.value);
+    const finishes = variants.filter(id => catalogue[id].finish === finish.value);
     const values = (ids,key) => [...new Set(ids.map(id => catalogue[id][key]))];
+    options(origin, values(finishes,"origin"), origin.value, v => t[v]);
+    const rows = finishes.filter(id => catalogue[id].origin === origin.value);
     const gauges = values(rows,"thickness");
     options(gauge, gauges, gauges.includes(gauge.value) ? gauge.value : "0.50");
     const sizes = rows.filter(id => catalogue[id].thickness === gauge.value);
@@ -96,7 +99,7 @@
 
   function update() {
     const sheet = catalogue[fields.sheet.value], shape = profile(), parts = keys[shape] || [];
-    const code = (sheet.ral === "-" ? t.zinc : "RAL " + sheet.ral) + " · " + mm(sheet.thickness);
+    const code = (sheet.ral === "-" ? t.zinc : "RAL " + sheet.ral) + " · " + mm(sheet.thickness) + " · " + t[sheet.origin];
     label("sheet-code",code);
     label("sheet-rate",perArea(sheet.rate));
     label("sheet-ral","RAL " + sheet.ral + " · " + perArea(sheet.rate));
@@ -167,6 +170,7 @@
   function start() {
     const initial = catalogue[fields.sheet.value] || catalogue[first];
     finish.value = initial.finish;
+    origin.replaceChildren(new Option("",initial.origin));
     gauge.replaceChildren(new Option("",initial.thickness));
     stock.replaceChildren(new Option("",initial.width));
     colour = initial.ral;
@@ -176,7 +180,7 @@
     const quick = document.querySelector(".sheet-mobile-price");
     if (quick) quick.hidden = false;
   }
-  for (const input of [finish,gauge,stock]) input.addEventListener("change",filter);
+  for (const input of [finish,origin,gauge,stock]) input.addEventListener("change",filter);
   palette.addEventListener("change",e => {
     fields.sheet.value = e.target.value;
     colour = catalogue[e.target.value].ral;
