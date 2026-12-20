@@ -420,3 +420,23 @@ class WorkshopOrderAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+from .models import Prospect
+
+
+@admin.register(Prospect, site=catalogue_admin)
+class ProspectAdmin(admin.ModelAdmin):
+    list_display = ("company", "project", "source", "location", "stage", "priority", "status", "follow_up", "deadline")
+    list_filter = ("status", "priority", "source", "category", "stage", "follow_up", "deadline")
+    list_editable = ("priority", "status", "follow_up")
+    search_fields = ("company", "project", "source_reference", "location", "contact_name", "phone", "email", "needs")
+    date_hierarchy = "created_at"
+    readonly_fields = ("created_at", "updated_at")
+    list_per_page = 50
+    fieldsets = (
+        ("კლიენტი და პროექტი", {"fields": ("company", "category", "project", "location", "stage", "needs")}),
+        ("წყარო", {"fields": ("source", "source_reference", "source_url", "source_date", "deadline")}),
+        ("საკონტაქტო მონაცემები", {"fields": ("contact_name", "phone", "email", "website")}),
+        ("გაყიდვები", {"fields": ("priority", "status", "follow_up", "notes", "created_at", "updated_at")}),
+    )
