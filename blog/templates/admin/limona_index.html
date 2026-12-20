@@ -9,6 +9,8 @@
 </div><h2>მოთხოვნების სტატუსები</h2>{% for status in crm.statuses %}<div>{{ status.label }} — {{ status.count }}</div><div class="limona-bar"><span style="width:{{ status.percent }}%"></span></div>{% endfor %}
 <a class="limona-link" href="{% url 'limona_admin:store_quoterequest_changelist' %}">ყველა მოთხოვნა →</a>
 {% endif %}
+{% if perms.store.view_prospect or perms.store.change_prospect %}<h2>პოტენციური კლიენტები</h2><a class="limona-link" href="{% url 'limona_admin:store_prospect_changelist' %}">კლიენტების ბაზა →</a>{% endif %}
+{% if perms.store.add_prospect %}<a class="button limona-link" href="{% url 'limona_admin:store_prospect_add' %}">+ ახალი პოტენციური კლიენტი</a>{% endif %}
 {% if orders %}<h2>საწარმოს შეკვეთები</h2><div class="limona-grid"><div class="limona-kpi">მიმდინარე<strong>{{ orders.open }}</strong></div><div class="limona-kpi">მზადაა<strong>{{ orders.ready }}</strong></div><div class="limona-kpi">ვადაგადაცილებულია<strong>{{ orders.overdue }}</strong></div></div><a class="limona-link" href="{% url 'limona_admin:store_workshoporder_changelist' %}">ყველა შეკვეთა →</a>{% endif %}
 {% if perms.store.change_workshoporder %}<a class="button limona-link" href="{% url 'limona_admin:cost_calculator' %}">თვითღირებულების კალკულატორი</a>{% endif %}
 {% if perms.store.add_workshoporder %}<a class="button limona-link" href="{% url 'limona_admin:store_workshoporder_add' %}">+ ახალი შეკვეთა</a>{% endif %}

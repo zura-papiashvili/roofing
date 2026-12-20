@@ -171,3 +171,31 @@ class QuoteTests(TestCase):
         order.paid=Decimal("121.00")
         with self.assertRaises(ValidationError):
             order.full_clean()
+
+
+class ProspectTests(TestCase):
+    def test_admin_permissions_and_search(self):
+        from store.models import Prospect
+        from django.urls import reverse
+        url = reverse("limona_admin:store_prospect_changelist")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(get_user_model().objects.create_user("prospect_staff", is_staff=True))
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertNotContains(self.client.get("/admin/"), "კლიენტების ბაზა")
+        self.client.force_login(get_user_model().objects.create_superuser("prospect_admin", password="test"))
+        Prospect.objects.create(company="Test Roofing", project="Warehouse", source="state_tender", source_reference="NAT-TEST", priority="high")
+        self.assertContains(self.client.get(url, {"q": "Test Roofing"}), "Test Roofing")
+        self.assertNotContains(self.client.get(url, {"q": "Missing prospect"}), "Test Roofing")
+        self.assertContains(self.client.get("/admin/"), "კლიენტების ბაზა")
+        self.assertEqual(self.client.get(reverse("limona_admin:store_prospect_add")).status_code, 200)
+
+    def test_source_duplicate_constraint(self):
+        from django.db import IntegrityError, transaction
+        from store.models import Prospect
+        data = {"company": "Test Company", "source": "permit", "source_reference": "PERMIT-TEST"}
+        Prospect.objects.create(**data)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Prospect.objects.create(**data)
+        Prospect.objects.create(**{**data, "company": "Another Company"})
+        Prospect.objects.create(company="Manual", source="other")
+        Prospect.objects.create(company="Manual", source="other")
