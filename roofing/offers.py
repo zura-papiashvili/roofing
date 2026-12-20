@@ -41,6 +41,7 @@ def customer_offer(obj):
     groups = {}
     material_total = Decimal("0")
     work_total = Decimal("0")
+    catalogue_total = Decimal("0")
     for line in obj.configuration.get("items", []):
         spec = line.get("input", {})
         estimate = line.get("estimate", {})
@@ -61,6 +62,12 @@ def customer_offer(obj):
             "work": estimate.get("work", "0.00"),
             "total": estimate.get("total", "0.00"),
         }
+        item["is_catalogue"] = estimate.get("kind") == "catalogue"
+        if item["is_catalogue"]:
+            item["dimensions"] = material.get("dimensions", "")
+            item["material"] = " / ".join(str(material.get(key, "")) for key in ("material", "thickness", "colors") if material.get(key)) or "მზა აქსესუარი, კატალოგის ფასი"
+            item["overlap_mm"] = None
+            catalogue_total += Decimal(str(item["total"]))
         group = groups.setdefault(section, {"name": section, "items": [], "total": Decimal("0")})
         group["items"].append(item)
         group["total"] += Decimal(str(item["total"]))
@@ -71,7 +78,7 @@ def customer_offer(obj):
         "created_at": obj.created_at, "updated_at": obj.updated_at,
         "draft": obj.status == "new",
         "groups": list(groups.values()), "total": obj.quoted_price,
-        "material_total": material_total, "work_total": work_total,
+        "material_total": material_total, "work_total": work_total, "catalogue_total": catalogue_total,
         "company_discount": obj.configuration.get("customer_type") == "company",
         **offer_links(obj),
     }
@@ -121,7 +128,8 @@ def make_pdf(data):
         rows = [[p(x) for x in ("დეტალი / ზომები", "ცალი", "ერთ. GEL", "ჯამი GEL")]]
         for item in group["items"]:
             detail = item["name"] + "\n" + item["dimensions"] + "\n" + item["material"]
-            detail += f'\nგადადება: {item["overlap_mm"]} მმ'
+            if not item["is_catalogue"]:
+                detail += f'\nგადადება: {item["overlap_mm"]} მმ'
             rows.append([Paragraph(escape(detail).replace("\n", "<br/>"), style),
                          p(item["quantity"]), p(item["unit"]), p(item["total"])])
         rows.append([p("შუალედური ჯამი"), "", "", p(f'{group["total"]:.2f}')])
@@ -135,13 +143,13 @@ def make_pdf(data):
             ("LINEBELOW", (0, 0), (-1, -1), .3, colors.HexColor("#cbd5e1")),
         ]))
         story.append(table)
-    story += [Spacer(1, 16), p(f'მასალა: {data["material_total"]:.2f} GEL'),
+    story += [Spacer(1, 16), p(f'მზა აქსესუარები: {data["catalogue_total"]:.2f} GEL'), p(f'თუნუქის მასალა: {data["material_total"]:.2f} GEL'),
               p(f'დამზადება: {data["work_total"]:.2f} GEL'),
               p(f'სულ: {data["total"]} GEL')]
     if data["company_discount"]:
-        story.append(p("მასალაზე 10% ფასდაკლება გათვალისწინებულია."))
+        story.append(p("თუნუქის მასალაზე 10% ფასდაკლება გათვალისწინებულია. მზა აქსესუარები დათვლილია კატალოგის ფასებით."))
     story += [Spacer(1, 12), p("ფასი მოიცავს მხოლოდ ჩამოთვლილ დეტალებსა და დამზადებას."),
-              p("მონტაჟი, ტრანსპორტი და გადასახადების პირობები ცალკე დასაზუსტებელია.")]
+              p("ზომები და მონაკვეთების სიგრძეები პირობითია და საბოლოოდ დასაზუსტებელია. მონტაჟი, ტრანსპორტი და გადასახადების პირობები ცალკე დასაზუსტებელია.")]
     def footer(canvas, document):
         canvas.setFont(font_name, 8)
         canvas.drawString(36, 23, data["number"])
@@ -157,3 +165,4 @@ def offer_pdf(request, token):
     response = HttpResponse(make_pdf(data), content_type="application/pdf")
     response["Content-Disposition"] = f'attachment; filename="{data["number"]}.pdf"'
     return protect_response(response)
+

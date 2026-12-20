@@ -28,12 +28,13 @@ h1{font-size:24px;margin-bottom:4px}h2{font-size:18px;margin-top:32px}p{margin:6
 <h2>{{ group.name }}</h2><div class="scroll"><table>
 <thead><tr><th>დეტალი / ზომები</th><th class="number">ცალი</th><th class="number">ერთ. ₾</th><th class="number">ჯამი ₾</th></tr></thead>
 <tbody>{% for item in group.items %}
-<tr><td><strong>{{ item.name }}</strong><div class="muted">{{ item.dimensions }}<br>{{ item.material }}<br>გადადება: {{ item.overlap_mm }} მმ</div></td><td class="number">{{ item.quantity }}</td><td class="number">{{ item.unit }}</td><td class="number">{{ item.total }}</td></tr>
+<tr><td><strong>{{ item.name }}</strong><div class="muted">{{ item.dimensions }}<br>{{ item.material }}{% if not item.is_catalogue %}<br>გადადება: {{ item.overlap_mm }} მმ{% endif %}</div></td><td class="number">{{ item.quantity }}</td><td class="number">{{ item.unit }}</td><td class="number">{{ item.total }}</td></tr>
 {% endfor %}<tr><td colspan="3"><strong>შუალედური ჯამი</strong></td><td class="number"><strong>{{ group.total|floatformat:2 }} ₾</strong></td></tr></tbody>
 </table></div>
 {% endfor %}
-<div class="summary"><p>მასალა: {{ offer.material_total|floatformat:2 }} ₾</p><p>დამზადება: {{ offer.work_total|floatformat:2 }} ₾</p><p class="total">სულ: {{ offer.total|floatformat:2 }} ₾</p>
-{% if offer.company_discount %}<p class="muted">მასალაზე 10% ფასდაკლება გათვალისწინებულია.</p>{% endif %}</div>
-<p class="muted">ფასი მოიცავს მხოლოდ ჩამოთვლილ დეტალებსა და დამზადებას. მონტაჟი, ტრანსპორტი და გადასახადების პირობები ცალკე დასაზუსტებელია.</p>
+<div class="summary"><p>თუნუქის მასალა: {{ offer.material_total|floatformat:2 }} ₾</p><p>მზა აქსესუარები: {{ offer.catalogue_total|floatformat:2 }} ₾</p><p>დამზადება: {{ offer.work_total|floatformat:2 }} ₾</p><p class="total">სულ: {{ offer.total|floatformat:2 }} ₾</p>
+{% if offer.company_discount %}<p class="muted">თუნუქის მასალაზე 10% ფასდაკლება გათვალისწინებულია. მზა აქსესუარები დათვლილია კატალოგის ფასებით.</p>{% endif %}</div>
+<p class="muted">ფასი მოიცავს მხოლოდ ჩამოთვლილ დეტალებსა და დამზადებას. ზომები და მონაკვეთების სიგრძეები პირობითია და საბოლოოდ დასაზუსტებელია. მონტაჟი, ტრანსპორტი და გადასახადების პირობები ცალკე დასაზუსტებელია.</p>
 <p class="muted">განახლებულია: {{ offer.updated_at|date:"d.m.Y H:i" }}</p>
 </main></body></html>
+

@@ -12,6 +12,7 @@ from django.views.decorators.csrf import csrf_exempt
 from store.models import CraftsmanSurvey, CatalogueProduct, DailyPublicEvent, WorkshopVisit, CatalogueCategory, QuoteRequest, Customer, Prospect, McpWriteAudit, McpGrant
 from .craftsman_survey import draft_summary
 from .offers import offer_links
+from .offer_pricing import offer_line
 from .mcp_oauth import authenticated, origin, reply
 from .mcp_write import SPECS, WRITE_NAMES, invoke_write, PROSPECT_FIELDS, ID
 
@@ -36,10 +37,10 @@ TOOLS=[
     tool("list_prospects","Search private potential clients and construction projects, filter by source, priority, status or stage, newest first.",{"offset":{"type":"integer","minimum":0,"maximum":100000},"limit":{"type":"integer","minimum":1,"maximum":100},"query":{"type":"string","maxLength":250},**{key:PROSPECT_FIELDS[key] for key in ("source","priority","status","stage","category")}}),
     tool("get_prospect","Read one private potential client, including contact and source data.",{"prospect_id":ID},["prospect_id"]),
 ]
-OFFER_FIELDS={"customer_name":{"type":"string","maxLength":100},"phone":{"type":"string","maxLength":32},"customer_type":{"type":"string","enum":["private","company"]},"items":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{**{k:v for k,v in TOOLS[1]["inputSchema"]["properties"].items() if k!="customer_type"},"name":{"type":"string","maxLength":160},"section":{"type":"string","maxLength":100}},"required":["sheet","profile","a","length","name"],"additionalProperties":False}}}
+OFFER_FIELDS={"customer_name":{"type":"string","maxLength":100},"phone":{"type":"string","maxLength":32},"customer_type":{"type":"string","enum":["private","company"]},"items":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{**{k:v for k,v in TOOLS[1]["inputSchema"]["properties"].items() if k!="customer_type"},"name":{"type":"string","maxLength":160},"section":{"type":"string","maxLength":100},"product_id":ID},"required":["name"],"additionalProperties":False}}}
 OFFER_WRITES={"create_offer","update_offer"}
 TOOLS += [
-    tool("create_offer","Save an internal multi-item price offer draft; does not send it.",OFFER_FIELDS,list(OFFER_FIELDS),write=True),
+    tool("create_offer","Save an unsent offer draft. Mix calculated sheet items with finished accessories using product_id and quantity. Legacy clients may select finished products with sheet=product:ID; their required dimension placeholders are ignored.",OFFER_FIELDS,list(OFFER_FIELDS),write=True),
     tool("update_offer","Replace an unsent offer draft with recalculated items.",{"offer_id":ID,**OFFER_FIELDS},["offer_id",*OFFER_FIELDS],write=True),
     tool("get_offer","Read a saved internal offer.",{"offer_id":ID},["offer_id"]),
     tool("list_offers","List internal offer drafts.",{"limit":{"type":"integer","minimum":1,"maximum":100}}),
@@ -65,21 +66,12 @@ def save_offer(name,args,grant):
     for key,n in (("customer_name",100),("phone",32)):
         if not isinstance(args[key],str) or (key=="customer_name" and not args[key].strip()) or len(args[key])>n:
             raise ValueError(key)
+    if args["customer_type"] not in ("private","company"):
+        raise ValueError("Invalid customer type")
     items=args["items"]
     if not isinstance(items,list) or not 1<=len(items)<=100:
         raise ValueError("items")
-    lines=[]
-    for item in items:
-        if not isinstance(item,dict) or not isinstance(item.get("name"),str) or not item["name"].strip() or len(item["name"])>160:
-            raise ValueError("item")
-        section=item.get("section", "")
-        if not isinstance(section,str) or len(section)>100:
-            raise ValueError("Invalid section")
-        params={k:v for k,v in item.items() if k not in ("name","section")}
-        if "customer_type" in params:
-            raise ValueError("item")
-        result=invoke("calculate_price",{**params,"customer_type":args["customer_type"]})
-        lines.append({"input":item,"material_spec":{k:v for k,v in CATALOGUE[item["sheet"]].items() if k!="hex"},"estimate":{k:v for k,v in result.items() if k not in ("material_purchase_estimate","material_margin_before_other_costs")}})
+    lines=[offer_line(item,args["customer_type"],invoke) for item in items]
     total=sum(line["estimate"]["total"] for line in lines)
     from django.core.serializers.json import DjangoJSONEncoder
     config=json.loads(json.dumps({"kind":"mcp_offer","customer_type":args["customer_type"],"items":lines,"currency":"GEL"},cls=DjangoJSONEncoder))
@@ -232,7 +224,7 @@ def mcp(request):
     if method=="initialize":
         version=params.get("protocolVersion")
         result={"protocolVersion":version if version in VERSIONS else VERSIONS[-1],
-            "capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"limona","version":"1.4.0"}}
+            "capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"limona","version":"1.5.0"}}
     elif method=="ping":
         result={}
     elif method=="tools/list":
@@ -260,4 +252,5 @@ def mcp(request):
     else:
         return rpc_error(id,-32601,"Method not found")
     return reply({"jsonrpc":"2.0","id":id,"result":result})
+
 

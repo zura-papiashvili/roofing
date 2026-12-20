@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 from django.urls import path
 from django.utils import timezone
 
-from store.models import McpGrant, McpWriteAudit, QuoteRequest
+from store.models import CatalogueCategory, CatalogueProduct, McpGrant, McpWriteAudit, QuoteRequest
 from . import offers
 from .mcp_api import invoke, save_offer
 
@@ -103,3 +103,66 @@ class OfferTests(TestCase):
         with self.assertRaises(ValueError):
             save_offer("create_offer", self.args, self.grant)
         self.assertEqual(QuoteRequest.objects.count(), 0)
+
+    def catalogue_product(self):
+        category = CatalogueCategory.objects.create(slug="hardware", name_ka="აქსესუარები",
+                                                    name_en="Hardware", name_ru="Аксессуары")
+        return CatalogueProduct.objects.create(
+            slug="elbow-test", category=category, name_ka="მუხლი", name_en="Elbow", name_ru="Колено",
+            description_ka="მუხლი", description_en="Elbow", description_ru="Колено",
+            published=True, price_per_piece=Decimal("15.00"),
+        )
+
+    def test_catalogue_prices_and_sections_are_saved_without_fake_dimensions(self):
+        product = self.catalogue_product()
+        self.args["items"].append({
+            "name": "თელეთი №1 | მუხლი", "product_id": product.pk, "quantity": 8,
+        })
+        result = self.create()
+        saved = self.obj.configuration["items"][-1]
+        self.assertEqual(saved["input"], {"name": "მუხლი", "section": "თელეთი №1",
+                                         "product_id": product.pk, "quantity": 8})
+        self.assertEqual(saved["estimate"]["total"], "120.00")
+        self.assertEqual(saved["estimate"]["work"], "0.00")
+        data = offers.customer_offer(self.obj)
+        self.assertEqual(data["catalogue_total"], Decimal("120.00"))
+        self.assertEqual(data["catalogue_total"] + data["material_total"] + data["work_total"], self.obj.quoted_price)
+        self.assertTrue(data["groups"][-1]["items"][0]["is_catalogue"])
+        self.assertIsNone(data["groups"][-1]["items"][0]["overlap_mm"])
+        original_total = self.obj.quoted_price
+        product.price_per_piece = Decimal("99.00")
+        product.save()
+        self.assertEqual(invoke("get_offer", {"offer_id": result["offer_id"]})["total"], original_total)
+
+    def test_legacy_mcp_clients_can_add_real_catalogue_products(self):
+        product = self.catalogue_product()
+        self.args["items"] = [{
+            "name": "მილის მუხლი", "sheet": f"product:{product.pk}", "quantity": 8,
+            "profile": "flat", "a": 1, "length": 200,
+        }]
+        self.create()
+        self.assertEqual(self.obj.quoted_price, Decimal("120.00"))
+        self.assertNotIn("a", self.obj.configuration["items"][0]["input"])
+        response = self.client.get(f"/offer/{self.token()}/")
+        self.assertContains(response, "მზა აქსესუარი")
+        self.assertNotContains(response, "გადადება:")
+        response = self.client.get(f"/offer/{self.token()}/pdf/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.content.startswith(b"%PDF-"))
+
+    def test_unpriced_catalogue_items_do_not_save_partial_offers(self):
+        product = self.catalogue_product()
+        product.price_per_piece = None
+        product.save()
+        self.args["items"].append({"name": "მუხლი", "product_id": product.pk, "quantity": 8})
+        with self.assertRaises(ValueError):
+            save_offer("create_offer", self.args, self.grant)
+        self.assertEqual(QuoteRequest.objects.count(), 0)
+
+    def test_catalogue_items_cannot_select_a_conflicting_sheet(self):
+        product = self.catalogue_product()
+        self.args["items"] = [{"name": "მუხლი", "product_id": product.pk, "quantity": 8,
+                               "sheet": "zinc-50-1250--"}]
+        with self.assertRaises(ValueError):
+            save_offer("create_offer", self.args, self.grant)
+
