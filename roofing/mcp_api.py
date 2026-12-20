@@ -63,7 +63,7 @@ def save_offer(name,args,grant):
     if not isinstance(args,dict) or set(args)!=required:
         raise ValueError("Invalid fields")
     for key,n in (("customer_name",100),("phone",32)):
-        if not isinstance(args[key],str) or not args[key].strip() or len(args[key])>n:
+        if not isinstance(args[key],str) or (key=="customer_name" and not args[key].strip()) or len(args[key])>n:
             raise ValueError(key)
     items=args["items"]
     if not isinstance(items,list) or not 1<=len(items)<=100:
@@ -92,7 +92,7 @@ def save_offer(name,args,grant):
     obj.quantity=sum(line["estimate"]["quantity"] for line in lines)
     obj.configuration=config
     obj.quoted_price=total
-    obj.full_clean()
+    obj.full_clean(exclude=["phone"] if not obj.phone else None)
     obj.save()
     McpWriteAudit.objects.create(grant=grant,tool=name,target=str(obj.pk))
     return offer_data(obj)
