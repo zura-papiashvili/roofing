@@ -1,16 +1,16 @@
-"""Stateless, read-only Streamable HTTP MCP transport."""
+"""Stateless, authenticated Streamable HTTP MCP transport."""
 import json
 from datetime import timedelta
 from django.db import DatabaseError
 from django.core.exceptions import ValidationError
-from django.db.models import Count, Sum
+from django.db.models import Count, Sum, Q
 from django.http import HttpResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from store.models import CraftsmanSurvey, CatalogueProduct, DailyPublicEvent, WorkshopVisit, CatalogueCategory, QuoteRequest, Customer
+from store.models import CraftsmanSurvey, CatalogueProduct, DailyPublicEvent, WorkshopVisit, CatalogueCategory, QuoteRequest, Customer, Prospect
 from .craftsman_survey import draft_summary
 from .mcp_oauth import authenticated, origin, reply
-from .mcp_write import SPECS, WRITE_NAMES, invoke_write
+from .mcp_write import SPECS, WRITE_NAMES, invoke_write, PROSPECT_FIELDS, ID
 
 VERSIONS=("2025-03-26","2025-06-18","2025-11-25")
 def tool(name, description, properties=None, required=None, write=False):
@@ -28,6 +28,8 @@ TOOLS=[
     tool("list_categories","List catalogue categories.",{"limit":{"type":"integer","minimum":1,"maximum":100}}),
     tool("list_quotes","List private customer requests and status, newest first.",{"limit":{"type":"integer","minimum":1,"maximum":100},"status":{"type":"string","enum":["new","contacted","quoted","accepted","closed"]}}),
     tool("list_customers","List CRM customers with their contact data.",{"limit":{"type":"integer","minimum":1,"maximum":100}}),
+    tool("list_prospects","Search private potential clients and construction projects, filter by source, priority, status or stage, newest first.",{"offset":{"type":"integer","minimum":0,"maximum":100000},"limit":{"type":"integer","minimum":1,"maximum":100},"query":{"type":"string","maxLength":250},**{key:PROSPECT_FIELDS[key] for key in ("source","priority","status","stage","category")}}),
+    tool("get_prospect","Read one private potential client, including contact and source data.",{"prospect_id":ID},["prospect_id"]),
 ]
 TOOLS += [tool(name,description,props,required,write=True) for name,description,props,required in SPECS]
 def integer(args,key,default,min_value,max_value):
@@ -69,6 +71,28 @@ def invoke(name,args):
     if name=="list_customers":
         limit=integer(args,"limit",50,1,100)
         return {"customers":list(Customer.objects.values("id","name","phone","created_at")[:limit])}
+    if name=="get_prospect":
+        pk=integer(args,"prospect_id",None,1,2147483647)
+        obj=Prospect.objects.filter(pk=pk).values().first()
+        if obj is None:
+            raise ValueError("Prospect not found")
+        return obj
+    if name=="list_prospects":
+        limit=integer(args,"limit",50,1,100)
+        offset=integer(args,"offset",0,0,100000)
+        qs=Prospect.objects.all()
+        for key in ("source","priority","status","stage","category"):
+            if key in args:
+                if args[key] not in PROSPECT_FIELDS[key]["enum"]:
+                    raise ValueError("Invalid "+key)
+                qs=qs.filter(**{key:args[key]})
+        query=args.get("query","")
+        if not isinstance(query,str) or len(query)>250:
+            raise ValueError("Invalid query")
+        if query.strip():
+            query=query.strip()
+            qs=qs.filter(Q(company__icontains=query)|Q(project__icontains=query)|Q(source_reference__icontains=query)|Q(location__icontains=query)|Q(phone__icontains=query)|Q(email__icontains=query))
+        return {"total":qs.count(),"offset":offset,"prospects":list(qs.values()[offset:offset+limit])}
     days=integer(args,"days",30,1,90)
     today=timezone.localdate()
     start=today-timedelta(days=days-1)
@@ -112,7 +136,7 @@ def mcp(request):
     if method=="initialize":
         version=params.get("protocolVersion")
         result={"protocolVersion":version if version in VERSIONS else VERSIONS[-1],
-            "capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"limona","version":"1.1.0"}}
+            "capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"limona","version":"1.2.0"}}
     elif method=="ping":
         result={}
     elif method=="tools/list":
@@ -132,7 +156,7 @@ def mcp(request):
             from django.core.serializers.json import DjangoJSONEncoder
             result={"content":[{"type":"text","text":json.dumps(data,cls=DjangoJSONEncoder,ensure_ascii=False)}]}
         except (ValueError,TypeError,ValidationError):
-            result={"isError":True,"content":[{"type":"text","text":"Invalid tool or arguments; survey may not exist."}]}
+            result={"isError":True,"content":[{"type":"text","text":"Invalid tool or arguments; record may not exist."}]}
         except DatabaseError:
             result={"isError":True,"content":[{"type":"text","text":"Database temporarily unavailable."}]}
     else:
