@@ -23,7 +23,7 @@ def tool(name, description, properties=None, required=None, write=False):
 
 TOOLS=[
     tool("list_materials","List calculator material IDs, origin, thickness, RAL and retail and company prices in GEL per square metre."),
-    tool("calculate_price","Calculate a linear flashing estimate using the website material catalogue. Dimensions in mm; company discount applies only to material.",{"sheet":{"type":"string"},"profile":{"type":"string","enum":["ridge","l","u","z","flat"]},"a":{"type":"integer","minimum":1,"maximum":1250},"b":{"type":"integer","minimum":1,"maximum":1250},"c":{"type":"integer","minimum":1,"maximum":1250},"length":{"type":"integer","minimum":200,"maximum":15000},"quantity":{"type":"integer","minimum":1,"maximum":100000},"customer_type":{"type":"string","enum":["private","company"]}},["sheet","profile","a","length","quantity","customer_type"]),
+    tool("calculate_price","Calculate a linear flashing estimate using the website material catalogue. Dimensions in mm; company discount applies only to material.",{"sheet":{"type":"string"},"profile":{"type":"string","enum":["ridge","l","u","z","flat"]},"a":{"type":"integer","minimum":1,"maximum":1250},"b":{"type":"integer","minimum":1,"maximum":1250},"c":{"type":"integer","minimum":1,"maximum":1250},"length":{"type":"integer","minimum":200,"maximum":15000},"quantity":{"type":"integer","minimum":1,"maximum":100000},"coverage_mm":{"type":"integer","minimum":1,"maximum":100000000},"overlap_mm":{"type":"integer","minimum":0,"maximum":500},"customer_type":{"type":"string","enum":["private","company"]}},["sheet","profile","a","length","customer_type"]),
     tool("list_craftsman_surveys","List private LIMONA craftsman questionnaires and submission progress."),
     tool("get_craftsman_survey","Read exact submitted answers (or draft if unfinished), including meter and piece prices in GEL. Never treat drafts as confirmed.",{"survey_id":{"type":"integer","minimum":1}},["survey_id"]),
     tool("list_products","List catalogue products, publication status, prices and specifications; includes unpublished drafts.",{"offset":{"type":"integer","minimum":0,"maximum":100000},"limit":{"type":"integer","minimum":1,"maximum":100}}),
@@ -35,7 +35,7 @@ TOOLS=[
     tool("list_prospects","Search private potential clients and construction projects, filter by source, priority, status or stage, newest first.",{"offset":{"type":"integer","minimum":0,"maximum":100000},"limit":{"type":"integer","minimum":1,"maximum":100},"query":{"type":"string","maxLength":250},**{key:PROSPECT_FIELDS[key] for key in ("source","priority","status","stage","category")}}),
     tool("get_prospect","Read one private potential client, including contact and source data.",{"prospect_id":ID},["prospect_id"]),
 ]
-OFFER_FIELDS={"customer_name":{"type":"string","maxLength":100},"phone":{"type":"string","maxLength":32},"customer_type":{"type":"string","enum":["private","company"]},"items":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{**{k:v for k,v in TOOLS[1]["inputSchema"]["properties"].items() if k!="customer_type"},"name":{"type":"string","maxLength":160}},"required":["sheet","profile","a","length","quantity","name"],"additionalProperties":False}}}
+OFFER_FIELDS={"customer_name":{"type":"string","maxLength":100},"phone":{"type":"string","maxLength":32},"customer_type":{"type":"string","enum":["private","company"]},"items":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{**{k:v for k,v in TOOLS[1]["inputSchema"]["properties"].items() if k!="customer_type"},"name":{"type":"string","maxLength":160}},"required":["sheet","profile","a","length","name"],"additionalProperties":False}}}
 OFFER_WRITES={"create_offer","update_offer"}
 TOOLS += [
     tool("create_offer","Save an internal multi-item price offer draft; does not send it.",OFFER_FIELDS,list(OFFER_FIELDS),write=True),
@@ -85,7 +85,7 @@ def save_offer(name,args,grant):
     obj.customer_name=args["customer_name"].strip()
     obj.phone=args["phone"].strip()
     obj.product_name="კომერციული შეთავაზება"
-    obj.quantity=sum(item["quantity"] for item in items)
+    obj.quantity=sum(line["estimate"]["quantity"] for line in lines)
     obj.configuration=config
     obj.quoted_price=total
     obj.full_clean()
@@ -110,7 +110,19 @@ def invoke(name,args):
         customer=args.get("customer_type")
         if customer not in ("private","company") or not isinstance(args.get("sheet"),str) or not isinstance(args.get("profile"),str):
             raise ValueError("Invalid selection")
-        params={k:str(v) for k,v in args.items() if k!="customer_type"}
+        params={k:str(v) for k,v in args.items() if k not in ("customer_type","coverage_mm","overlap_mm")}
+        coverage=args.get("coverage_mm")
+        overlap=integer(args,"overlap_mm",100,0,500)
+        length=integer(args,"length",None,200,15000)
+        if overlap>=length:
+            raise ValueError("Overlap must be shorter than part")
+        if coverage is not None:
+            coverage=integer(args,"coverage_mm",None,1,100000000)
+            if "quantity" in args:
+                raise ValueError("Specify quantity or coverage, not both")
+            params["quantity"]=str(max(1,(coverage-overlap+length-overlap-1)//(length-overlap)))
+        elif "quantity" not in args:
+            raise ValueError("Quantity or coverage required")
         for k in ("a","b","c","length","quantity"):
             if k in args and type(args[k]) is not int:
                 raise ValueError("Invalid dimension")
@@ -121,7 +133,7 @@ def invoke(name,args):
         retail=selection.estimate()
         discounted=replace(selection,sheet={**selection.sheet,"rate":Decimal(selection.sheet["rate"])*Decimal("0.9")}).estimate()
         result=discounted if customer=="company" else retail
-        return {"currency":"GEL","customer_type":customer,"sheet":args["sheet"],"quantity":selection.quantity,"area_m2":Decimal(selection.width*selection.dimensions["length"]*selection.quantity)/1000000,"fabrication_per_m":Decimal(fabrication_rate())/100,"material_purchase_estimate":discounted["material"],"material_margin_before_other_costs":result["material"]-discounted["material"],**result}
+        return {"currency":"GEL","customer_type":customer,"sheet":args["sheet"],"quantity":selection.quantity,"overlap_mm":overlap,"effective_coverage_mm":length*selection.quantity-overlap*(selection.quantity-1),"area_m2":Decimal(selection.width*selection.dimensions["length"]*selection.quantity)/1000000,"fabrication_per_m":Decimal(fabrication_rate())/100,"material_purchase_estimate":discounted["material"],"material_margin_before_other_costs":result["material"]-discounted["material"],**result}
     if name=="list_craftsman_surveys":
         return {"surveys":list(CraftsmanSurvey.objects.order_by("-created_at").values("id","label","active","created_at","draft_saved_at","submitted_at")[:100])}
     if name=="get_craftsman_survey":
