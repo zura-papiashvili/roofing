@@ -89,10 +89,20 @@ def save_offer(name,args,grant):
     McpWriteAudit.objects.create(grant=grant,tool=name,target=str(obj.pk))
     return offer_data(obj)
 
+from . import search_console
+
+for spec in search_console.SPECS:
+    search_tool = tool(*spec)
+    search_tool["annotations"]["openWorldHint"] = True
+    TOOLS.append(search_tool)
+
+
 def invoke(name,args):
     schemas={t["name"]:t["inputSchema"] for t in TOOLS}
     if name not in schemas or not isinstance(args,dict) or set(args)-set(schemas[name]["properties"]):
         raise ValueError("Unknown tool or arguments")
+    if name in {spec[0] for spec in search_console.SPECS}:
+        return search_console.run(name, args)
     if name=="get_offer":
         obj=QuoteRequest.objects.filter(pk=integer(args,"offer_id",None,1,2147483647),configuration__kind="mcp_offer").first()
         if obj is None:
@@ -250,6 +260,8 @@ def mcp(request):
             result={"content":[{"type":"text","text":json.dumps(data,cls=DjangoJSONEncoder,ensure_ascii=False)}]}
         except (ValueError,TypeError,ValidationError):
             result={"isError":True,"content":[{"type":"text","text":"Invalid tool or arguments; record may not exist."}]}
+        except search_console.SearchError as exc:
+            result={"isError":True,"content":[{"type":"text","text":str(exc)}]}
         except DatabaseError:
             result={"isError":True,"content":[{"type":"text","text":"Database temporarily unavailable."}]}
     else:
