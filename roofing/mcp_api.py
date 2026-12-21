@@ -1,7 +1,7 @@
 """Stateless, authenticated Streamable HTTP MCP transport."""
 import json
 from decimal import Decimal
-from store.sheets import CATALOGUE, parse_selection, fabrication_rate
+from store.sheets import stock_lengths, CATALOGUE, parse_selection, fabrication_rate
 from datetime import timedelta
 from django.db import DatabaseError, transaction
 from django.core.exceptions import ValidationError
@@ -25,7 +25,7 @@ def tool(name, description, properties=None, required=None, write=False):
 
 TOOLS=[
     tool("list_materials","List calculator material IDs, origin, thickness, RAL and retail and company prices in GEL per square metre."),
-    tool("calculate_price","Calculate a linear flashing estimate using the website material catalogue. Dimensions in mm; company discount applies only to material.",{"sheet":{"type":"string"},"profile":{"type":"string","enum":["ridge","l","u","z","flat"]},"a":{"type":"integer","minimum":1,"maximum":1250},"b":{"type":"integer","minimum":1,"maximum":1250},"c":{"type":"integer","minimum":1,"maximum":1250},"length":{"type":"integer","minimum":200,"maximum":15000},"quantity":{"type":"integer","minimum":1,"maximum":100000},"coverage_mm":{"type":"integer","minimum":1,"maximum":100000000},"overlap_mm":{"type":"integer","minimum":0,"maximum":500},"customer_type":{"type":"string","enum":["private","company"]}},["sheet","profile","a","length","customer_type"]),
+    tool("calculate_price","Calculate a linear flashing estimate using the website material catalogue. Pass product_slug for standard lengths: pipe 4000/6000/8000 mm, other linear products 3000 mm. Company discount applies only to material.",{"product_slug":{"type":"string","enum":["pipe","ridge","valley","verge","eaves","parapet","window-sill","gutter"]},"sheet":{"type":"string"},"profile":{"type":"string","enum":["ridge","l","u","z","flat"]},"a":{"type":"integer","minimum":1,"maximum":1250},"b":{"type":"integer","minimum":1,"maximum":1250},"c":{"type":"integer","minimum":1,"maximum":1250},"length":{"type":"integer","minimum":200,"maximum":15000},"quantity":{"type":"integer","minimum":1,"maximum":100000},"coverage_mm":{"type":"integer","minimum":1,"maximum":100000000},"overlap_mm":{"type":"integer","minimum":0,"maximum":500},"customer_type":{"type":"string","enum":["private","company"]}},["sheet","profile","a","length","customer_type"]),
     tool("list_craftsman_surveys","List private LIMONA craftsman questionnaires and submission progress."),
     tool("get_craftsman_survey","Read exact submitted answers (or draft if unfinished), including meter and piece prices in GEL. Never treat drafts as confirmed.",{"survey_id":{"type":"integer","minimum":1}},["survey_id"]),
     tool("list_products","List catalogue products, publication status, prices and specifications; includes unpublished drafts.",{"offset":{"type":"integer","minimum":0,"maximum":100000},"limit":{"type":"integer","minimum":1,"maximum":100}}),
@@ -110,6 +110,9 @@ def invoke(name,args):
         coverage=args.get("coverage_mm")
         overlap=integer(args,"overlap_mm",100,0,500)
         length=integer(args,"length",None,200,15000)
+        slug=args.get("product_slug")
+        if slug is not None and (not isinstance(slug,str) or length not in stock_lengths(slug)):
+            raise ValueError("Invalid standard length for product")
         if overlap>=length:
             raise ValueError("Overlap must be shorter than part")
         if coverage is not None:
@@ -129,7 +132,7 @@ def invoke(name,args):
         retail=selection.estimate()
         discounted=replace(selection,sheet={**selection.sheet,"rate":Decimal(selection.sheet["rate"])*Decimal("0.9")}).estimate()
         result=discounted if customer=="company" else retail
-        return {"currency":"GEL","customer_type":customer,"sheet":args["sheet"],"quantity":selection.quantity,"overlap_mm":overlap,"effective_coverage_mm":length*selection.quantity-overlap*(selection.quantity-1),"area_m2":Decimal(selection.width*selection.dimensions["length"]*selection.quantity)/1000000,"fabrication_per_m":Decimal(fabrication_rate())/100,"material_purchase_estimate":discounted["material"],"material_margin_before_other_costs":result["material"]-discounted["material"],**result}
+        return {"stock_lengths_mm":list(stock_lengths(slug)),"currency":"GEL","customer_type":customer,"sheet":args["sheet"],"quantity":selection.quantity,"overlap_mm":overlap,"effective_coverage_mm":length*selection.quantity-overlap*(selection.quantity-1),"area_m2":Decimal(selection.width*selection.dimensions["length"]*selection.quantity)/1000000,"fabrication_per_m":Decimal(fabrication_rate())/100,"material_purchase_estimate":discounted["material"],"material_margin_before_other_costs":result["material"]-discounted["material"],**result}
     if name=="list_craftsman_surveys":
         return {"surveys":list(CraftsmanSurvey.objects.order_by("-created_at").values("id","label","active","created_at","draft_saved_at","submitted_at")[:100])}
     if name=="get_craftsman_survey":

@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from store.models import CatalogueProduct, TechnicalCard
-from store.sheets import CATALOGUE
+from store.sheets import CATALOGUE, stock_lengths
 
 signer = signing.TimestampSigner(salt="limona-technical-v1")
 TEXT = {"title", "material", "shape", "note", "fixing", "colour"}
@@ -113,7 +113,7 @@ def handle(request, key):
             if str(c.revision) != request.POST.get("rev"):
                 return HttpResponse(status=409)
             if action == "approve":
-                if not valid(c.draft, True):
+                if not valid(c.draft, True) or (stock_lengths(p.slug) and any(Decimal(r.get("length") or 0) not in stock_lengths(p.slug) for r in c.draft)):
                     return HttpResponse(status=422)
                 c.approved, c.approved_revision = c.draft, c.revision
             else:
@@ -130,7 +130,7 @@ def handle(request, key):
     items = []
     for p in products:
         c = existing.get(p.pk) or TechnicalCard()
-        items.append(dict(name=p.name_ka, slug=p.slug, rows=c.draft, rev=c.revision,
+        items.append(dict(name=p.name_ka, slug=p.slug, lengths=stock_lengths(p.slug), rows=c.draft, rev=c.revision,
                           ok=bool(c.revision and c.revision == c.approved_revision),
                           photo=p.pk in photos, approved=c.approved if admin else []))
     return render(request, "public/technical.html", dict(items=items, admin=admin,

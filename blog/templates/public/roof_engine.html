@@ -93,10 +93,32 @@ function geometry(d){
  }
  return {roofs,ridges:ridges.filter(q=>distance(...q)>.001),valleys,verges,eaves,gutters,a,b,h,s,wallTops};
 }
+// Per-run overlaps, then pool end cuts only within one product.
+function stockPlan(runs,pipe=false){
+ const sizes=pipe?[4000,6000,8000]:[3000], max=sizes[sizes.length-1], cuts=[],counts={};
+ const addStock=n=>counts[n]=(counts[n]||0)+1;
+ for(const run of runs){
+  let remaining=Math.ceil(run*1000-1e-7);
+  while(remaining>max){addStock(max);remaining-=max-100}
+  if(remaining>0)cuts.push(remaining);
+ }
+ cuts.sort((a,b)=>b-a);
+ const bins=[];
+ for(const cut of cuts){
+  const idx=bins.findIndex(v=>v+cut<=max);
+  if(idx<0)bins.push(cut);else bins[idx]+=cut;
+ }
+ for(const bin of bins)addStock(sizes.find(n=>n>=bin));
+ return {metres:Object.entries(counts).reduce((s,[n,q])=>s+n*q/1000,0),
+  label:Object.entries(counts).map(([n,q])=>q+" × "+n/1000+" m").join(" + ")};
+}
 function measure(d,g=geometry(d)){
  const sum=arr=>arr.reduce((v,q)=>v+distance(...q),0), outlets=g.gutters.length, pipeHeight=Math.max(.3,d.height-.2);
  const bracketCount=g.gutters.reduce((v,q)=>v+Math.ceil(distance(...q)/.6)+1,0);
- return {ridge:sum(g.ridges),valley:sum(g.valleys),verge:sum(g.verges),eaves:sum(g.eaves),gutter:sum(g.gutters),pipe:outlets*pipeHeight,elbow:outlets*2,funnel:outlets,"gutter-end":d.type==="hip"?0:outlets*2,"gutter-bracket":bracketCount,"gutter-corner":d.type==="hip"?4:0,"pipe-bracket":outlets*Math.max(2,Math.ceil(pipeHeight/1.5)+1),"chimney-cap":1,"vent-cap":1,"window-sill":0,parapet:0,custom:0};
+ const plans={pipe:stockPlan(Array(outlets).fill(pipeHeight),true)};
+ for(const [slug,edges] of Object.entries({ridge:g.ridges,valley:g.valleys,verge:g.verges,eaves:g.eaves,gutter:g.gutters}))
+  plans[slug]=stockPlan(edges.map(q=>distance(...q)));
+ return {plans,ridge:sum(g.ridges),valley:sum(g.valleys),verge:sum(g.verges),eaves:sum(g.eaves),gutter:sum(g.gutters),pipe:outlets*pipeHeight,elbow:outlets*2,funnel:outlets,"gutter-end":d.type==="hip"?0:outlets*2,"gutter-bracket":bracketCount,"gutter-corner":d.type==="hip"?4:0,"pipe-bracket":outlets*Math.max(2,Math.ceil(pipeHeight/1.5)+1),"chimney-cap":1,"vent-cap":1,"window-sill":0,parapet:0,custom:0};
 }
 function roofMesh(d,parts){
  const m=[],g=geometry(d),{a,b,h,s}=g,aw=d.length/2,bw=d.width/2,wall="#dfddd2",roof=d.roofColor||"#637481";
@@ -161,6 +183,6 @@ function orbit(canvas,render,initial){
  for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,()=>previous=null);
  return {view,change(action){if(action==="left")view.yaw-=Math.PI/8;if(action==="right")view.yaw+=Math.PI/8;if(action==="plus")view.zoom=Math.min(1.8,view.zoom*1.15);if(action==="minus")view.zoom=Math.max(.65,view.zoom/1.15);if(action==="reset")Object.assign(view,initial);render(view)}};
 }
-window.Limona3D={productMesh,geometry,measure,roofMesh,draw,orbit};
+window.Limona3D={stockPlan,productMesh,geometry,measure,roofMesh,draw,orbit};
 })();
 </script>

@@ -5,6 +5,7 @@
   <p class="crumb"><a href="{{ products_url }}">{{ copy.nav_products }}</a> / {{ material_label }}</p>
   <h1>{% if product_name %}{{ product_name }}{% else %}{{ t.title }}{% endif %}</h1>
   <p class="muted">{% if choices %}{{ t.intro }}{% else %}{{ t.manual }}{% endif %}</p>
+  {% if not product_name %}<p><a href="pipe/">{% if language == 'ka' %}მილი{% elif language == 'ru' %}Труба{% else %}Pipe{% endif %} · 4 / 6 / 8 m</a> &nbsp; <a href="gutter/">{% if language == 'ka' %}ღარი{% elif language == 'ru' %}Жёлоб{% else %}Gutter{% endif %} · 3 m</a></p>{% endif %}
   {% if choices %}<a class="sheet-mobile-price" href="#sheet-result" hidden>
     <span>{{ t.estimate }}</span><strong id="quick-total"></strong><span aria-hidden="true">↓</span>
   </a>{% endif %}
@@ -52,7 +53,11 @@
           {% for field in fields %}
             <label data-side="{{ field.key }}">
               <span>{% if field.key == 'length' %}{{ t.length }}{% else %}{{ field.key|upper }}{% endif %}</span> ({{ t.mm }})
+              {% if field.key == 'length' and lengths %}
+              <select name="length">{% for n in lengths %}<option value="{{ n }}" {% if args.length == n|stringformat:"s" %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+              {% else %}
               <input name="{{ field.key }}" type="number" min="{{ field.min }}" max="{{ field.max }}" value="{{ field.value }}" inputmode="numeric" required>
+              {% endif %}
             </label>
           {% endfor %}
           </div>

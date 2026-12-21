@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_safe
 
 from store.configurator import KEYS, PROFILES
-from store.sheets import CATALOGUE, DEFAULT_SHEET, fabrication_rate, limits, parse_selection, profiles
+from store.sheets import CATALOGUE, DEFAULT_SHEET, fabrication_rate, limits, parse_selection, profiles, stock_lengths
 from .public_seo import catalogue_path, page, products
 
 
@@ -101,9 +101,9 @@ def calculator(request, lang="ka", slug=None):
     choices = profiles(product)
     bounds = limits(product)
     profile = choices[0] if choices else ""
-    dims = {"a": 165, "b": 165, "c": 50, "length": 2000}
+    dims = {"a": 165, "b": 165, "c": 50, "length": 3000}
     if profile == "flat":
-        dims["a"] = 330
+        dims["a"] = 312 if slug in ("pipe", "gutter") else 330
     for key, (low, high) in bounds.items():
         dims[key] = max(low, min(high, dims[key]))
     # A link from a product profile can carry measurements without a sheet.
@@ -112,6 +112,9 @@ def calculator(request, lang="ka", slug=None):
     for key in args:
         if key in request.GET:
             args[key] = request.GET[key]
+    lengths = stock_lengths(slug)
+    if lengths and args["length"] not in map(str, lengths):
+        args["length"] = str(lengths[0])
     quote_path = catalogue_path(lang, "quote/" + suffix)
     selection = error = result = quote_link = None
     try:
@@ -138,7 +141,7 @@ def calculator(request, lang="ka", slug=None):
         title=t["title"] + " | LIMONA", description=t["intro"], indexable=False,
         analytics_page="catalogue", t=t, product_name=getattr(product, "name_" + lang, ""),
         choices=[(k, PROFILES[k][LANG_INDEX[lang]]) for k in choices],
-        fields=fields, args=args, selection=selection, error=error, result=result,
+        lengths=lengths, fields=fields, args=args, selection=selection, error=error, result=result,
         variants=[sheet_option(k, v) for k, v in CATALOGUE.items()],
         config={"catalogue": CATALOGUE, "keys": KEYS, "labels": t, "rate": fabrication_rate(),
                 "quote": quote_path, "default": DEFAULT_SHEET},

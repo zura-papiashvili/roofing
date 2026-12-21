@@ -64,8 +64,16 @@ for finish, rate in (("gloss", 1990), ("texture", 2100)):
     }
 DEFAULT_SHEET = "texture-50-1250-9005"
 # These linear flashings can be estimated from an already measured blank.
-BLANK_PRODUCTS = {"valley", "verge", "eaves", "parapet", "window-sill"}
+BLANK_PRODUCTS = {"pipe", "gutter", "valley", "verge", "eaves", "parapet", "window-sill"}
 DEFAULT_LIMITS = {"a": (1, 1250), "b": (1, 1250), "c": (1, 1250), "length": (200, 15000)}
+
+
+def stock_lengths(slug):
+    if slug == "pipe":
+        return (4000, 6000, 8000)
+    if slug in BLANK_PRODUCTS or slug == "ridge":
+        return (3000,)
+    return ()
 
 
 def profiles(product):
@@ -89,6 +97,9 @@ def limits(product):
         for key, (low, high) in product.dimension_limits.items():
             start, end = DEFAULT_LIMITS[key]
             result[key] = (max(start, low), min(end, high))
+    lengths = stock_lengths(getattr(product, "slug", None))
+    if lengths:
+        result["length"] = (min(lengths), max(lengths))
     return result
 
 
@@ -153,6 +164,9 @@ def parse_selection(params, product=None):
     quantity = read_int(params, "quantity", (1, 100000))
     bounds = limits(product)
     dimensions = {k: read_int(params, k, bounds[k]) for k in KEYS.get(profile, ())}
+    lengths = stock_lengths(getattr(product, "slug", None))
+    if lengths and profile and dimensions.get("length") not in lengths:
+        raise ValueError("length")
     selection = Selection(sheet, profile, dimensions, quantity)
     if selection.width > sheet["width"]:
         raise ValueError("width")

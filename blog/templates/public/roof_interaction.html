@@ -109,12 +109,15 @@ function refresh(editing=null){
    state.on=state.manualOn!==null?state.manualOn:automaticKeys.has(p.slug)&&nominal>0;
    let quantity=state.override!==null?state.override:nominal;
    if(state.on&&quantity===0&&state.override===null&&!automaticKeys.has(p.slug))quantity=1;
-   state.qty=state.perMeter?Math.round(quantity*100)/100:Math.round(quantity);
+   const plan=state.perMeter&&metreKeys.has(p.slug)?(state.override===null&&auto.plans[p.slug]||E.stockPlan([quantity],p.slug==="pipe")):null;
+   state.qty=plan?plan.metres:state.perMeter?Math.round(quantity*100)/100:Math.round(quantity);
+   if(!c.plan){c.plan=document.createElement("small");c.row.append(c.plan)}
+   c.plan.textContent=state.on&&plan&&plan.label?plan.label+" · ↔ 100 mm":"";
    c.check.checked=state.on;c.quantity.disabled=!state.on;c.select.disabled=!state.on;
-   if(editing!==c.quantity)c.quantity.value=state.qty;
+   if(editing!==c.quantity)c.quantity.value=plan?Math.round(quantity*100)/100:state.qty;
    c.row.dataset.off=String(!state.on);c.select.value=state.ral;syncPalette(c.select);
    if(state.on&&state.qty>0){count++;if(state.rate===null){unpriced=true;c.total.textContent=t.negotiable}else{const cost=Math.round(state.qty*Number(state.rate)*100)/100;total+=cost;c.total.textContent=money.format(cost)+" ₾"}
-     lines.push(p.name+": "+format.format(state.qty)+" "+(state.perMeter?t.m:t.piece)+" · "+colorName(state.ral));
+     lines.push(p.name+": "+format.format(state.qty)+" "+(state.perMeter?t.m:t.piece)+" · "+colorName(state.ral)+(plan?" · "+plan.label:""));
    }else{c.total.textContent="—";}
  }
  mesh=E.roofMesh(d,parts);E.draw(canvas,mesh,activeView);

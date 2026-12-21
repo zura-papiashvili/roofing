@@ -144,7 +144,7 @@
     }
     if (!shape) return;
     // Keep tetri as integers until each line is rounded, as in Selection.estimate().
-    const length = fields.namedItem("length").valueAsNumber;
+    const length = Number(fields.namedItem("length").value);
     const strips = Math.floor(sheet.width / width), sheets = Math.ceil(quantity / strips);
     const area = width * length * quantity;
     const metal = Math.round(area * sheet.rate / 1e6);
@@ -180,6 +180,7 @@
     const quick = document.querySelector(".sheet-mobile-price");
     if (quick) quick.hidden = false;
   }
+  form.querySelector("select[name=length]")?.addEventListener("change",update);
   for (const input of [finish,origin,gauge,stock]) input.addEventListener("change",filter);
   palette.addEventListener("change",e => {
     fields.sheet.value = e.target.value;

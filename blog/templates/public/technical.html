@@ -68,7 +68,7 @@ async function go(k,n=0){if(!await flush()){nav();return}i=k;j=n;history.replace
 $('parts').onchange=e=>go(+e.target.value);$('next').onclick=()=>go(i+1);$('prev').onclick=()=>go(i-1)
 function render(){
  nav();if(!items.length)return
- let v=p();if(!v.rows.length)v.rows.push({})
+ let v=p();if(!v.rows.length)v.rows=v.lengths.length?[{length:String(v.lengths[0]),mode:'sheet',lap:'100'}]:[{}]
  const [labels,path,points]=Object.hasOwn(specs,v.slug)?specs[v.slug]:specs.custom
  status(v.ok?'✓ დადასტურებულია':v.rev?'✓ მონახაზი შენახულია':'ახალი ბარათი')
  $('editor').innerHTML=`<section><h2 id="name"></h2><svg viewBox="0 0 300 165" aria-label="ზომების სქემა" role="img"><defs><pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 12V0H12" fill="none" stroke="#d8e7ee"/></pattern></defs><rect width="300" height="165" fill="url(#grid)"/><path d="${path}" stroke="#174661" fill="none" stroke-width="4" stroke-linejoin="round"/>${points.split(' ').map((xy,k)=>'<text transform="translate('+xy+')" font-weight="bold" fill="#b34718" text-anchor="middle">'+'ABCD'[k]+'</text>').join('')}</svg>
@@ -98,7 +98,11 @@ function render(){
  field('title','ვარიანტის სახელი');field('mode','გათვლის წესი *',{sheet:'ლისტიდან ჭრა',ready:'მზა დეტალი'})
  field('shape','ფორმა / კვეთი (მაგ. მრგვალი ან კვადრატული)')
  labels.split('|').forEach((l,k)=>field('ABCD'[k],'ABCD'[k]+' · '+l))
- field('angle','კუთხე (°)');field('length','L · ერთი ცალის სიგრძე')
+ field('angle','კუთხე (°)');if(v.lengths.length){
+ const lengths=Object.fromEntries(v.lengths.map(n=>[n,n+' მმ']))
+ if(row().length&&!lengths[row().length])lengths[row().length]=row().length+' · გადასახედი'
+ field('length','L · ერთი ცალის სიგრძე',lengths)
+ }else field('length','L · ერთი ცალის სიგრძე')
  field('low','მინ. სიგრძე');field('high','მაქს. სიგრძე')
  field('material','მასალა *');field('colour','ფერი / RAL');field('thickness','სისქე');field('width','გაშლა ნაკერით')
  field('minW','მინ. გაშლა');field('maxW','მაქს. გაშლა')
@@ -117,7 +121,7 @@ function render(){
  }}
  preview()
  $('save').onclick=async()=>{if(!dirty)change();await flush()}
- $('add').disabled=v.rows.length>=25;$('add').onclick=async()=>{if(await flush()){v.rows.push({...row(),title:'',length:'',yieldCount:''});j++;render();change()}}
+ $('add').disabled=v.rows.length>=25;$('add').onclick=async()=>{if(await flush()){v.rows.push({...row(),title:'',length:v.lengths.length===1?String(v.lengths[0]):'',yieldCount:''});j++;render();change()}}
  $('del').hidden=v.rows.length===1;$('del').onclick=async()=>{if(confirm('წაიშალოს ეს ვარიანტი?')&&await flush()){v.rows.splice(j,1);j=0;render();change()}}
  if(!admin)return
  $('review').hidden=false
