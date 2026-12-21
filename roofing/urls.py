@@ -1,8 +1,11 @@
+from . import technical
 from django.urls import path
 from . import public_seo, quotes, sheet_calculator, craftsman_survey, admin_setup, analytics, mcp_oauth, mcp_api, roof_builder, offers
 from store.catalogue_admin import catalogue_admin
 
 urlpatterns = [
+    path("admin/technical/", catalogue_admin.admin_view(technical.cards), name="technical_admin"),
+    path("workshop/specs/<str:key>/", technical.cards, name="technical_cards"),
     path("offer/<str:token>/", offers.offer_view, name="offer_view"),
     path("offer/<str:token>/pdf/", offers.offer_pdf, name="offer_pdf"),
     path("mcp", mcp_api.mcp, name="limona_mcp"),

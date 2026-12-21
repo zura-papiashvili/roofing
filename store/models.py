@@ -418,3 +418,13 @@ class Prospect(models.Model):
 
     def __str__(self):
         return self.company + (f" — {self.project}" if self.project else "")
+
+
+class TechnicalCard(models.Model):
+    product = models.OneToOneField(CatalogueProduct, primary_key=True, on_delete=models.CASCADE)
+    draft = models.JSONField(default=list)
+    revision = models.PositiveIntegerField(default=0)
+    approved = models.JSONField(default=list)
+    approved_revision = models.PositiveIntegerField(default=0)
+    photo = models.BinaryField(default=bytes, blank=True)
+    updated = models.DateTimeField(auto_now=True)

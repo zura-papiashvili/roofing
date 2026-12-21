@@ -1,0 +1,145 @@
+<!doctype html><html lang="ka"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LIMONA · ტექნიკური ბარათები</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f4f5;color:#152f39;font:15px/1.5 system-ui}header{background:#103341;color:white}main,header div{max-width:850px;margin:auto;padding:16px}strong{letter-spacing:3px;color:#ffc17c}h1{font-size:21px;margin:5px 0}h2{font-size:18px}section{background:white;padding:16px;border-radius:15px;margin:12px 0}input,select,textarea,button{border:1px solid #bed0d6;border-radius:9px;font:inherit;font-size:16px;padding:10px;min-width:0;width:100%;background:white;color:inherit;min-height:46px}button{cursor:pointer;background:#106659;color:white;border:none;font-weight:bold}button.alt{background:#dfebed;color:#143f4d}button:disabled{opacity:.45}label{font-size:14px;display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}.wide{grid-column:1/-1}svg{background:#f0f7fa;border-radius:12px;width:100%;max-height:250px}small{display:block;color:#48646f;margin:8px 0}progress{width:100%;accent-color:#1ba58c}#state{position:sticky;top:0;background:#e1f2ec;padding:10px;z-index:2;text-align:center;font-weight:bold}#state.err{background:#ffdfd7;color:#852c17}img{max-height:300px;max-width:100%}button+button{margin-top:8px}.grid button{margin:0}summary{cursor:pointer;padding:10px}output{display:block;padding:12px;background:#e9f5f0;margin:12px 0;white-space:pre-line}button:focus-visible,input:focus,select:focus{outline:3px solid #dda152}textarea{min-height:96px}
+</style>
+<header><div><strong>LIMONA</strong><h1>ხელოსნის ტექნიკური ბარათები</h1><span id="count"></span><progress id="progress"></progress></div></header>
+<div id="state" role="status">მზადაა შესავსებად</div>
+<main>{% csrf_token %}
+{% if admin %}<section><label>ხელოსნის პირადი ბმული · მოქმედებს 30 დღე<input readonly id="link" value="{{ share }}"></label><small>ბმულის მქონე პირს შეუძლია ყველა ბარათის ნახვა და შეცვლა. დასადასტურებლად დაბრუნდი ამ გვერდზე.</small><button id="copy">ბმულის კოპირება</button></section>{% endif %}
+<label>აირჩიე დეტალი<select id="parts"></select></label>
+<div id="editor"></div>
+<div class="grid"><button class="alt" id="prev">← წინა</button><button id="next">შემდეგი →</button></div>
+</main>
+{{ items|json_script:"items" }}{{ sheets|json_script:"sheets" }}
+<script>
+const $=id=>document.getElementById(id), items=JSON.parse($('items').textContent), sheets=JSON.parse($('sheets').textContent), admin=!!$('copy')
+if(admin)$('copy').onclick=async()=>{ $('link').select();try{await navigator.clipboard.writeText($('link').value);$('copy').textContent='დაკოპირდა'}catch{document.execCommand('copy')}}
+// Cross sections and elevations with labelled features, schematic only.
+const specs={
+ridge:['მარცხენა ფრთა|მარჯვენა ფრთა|კიდის გადაკეცვა','M29 118l-6 -10L150 40 277 108l-6 10','80,61 215,60 282,140'],
+valley:['მარცხენა ფრთა|მარჯვენა ფრთა|შუა აწევა','M28 34v18L130 125 150 91 170 125 272 52V34','70,104 235,104 150,78'],
+verge:['ზედა ფრთა|შუბლის სიმაღლე|ქვედა კიდე','M55 60V44H215V126H252','130,33 235,92 237,150'],
+eaves:['სახურავზე დასადები ფრთა|ჩამოშვება|საწვეთური','M31 30L192 70V116L241 135','112,35 211,98 218,151'],
+parapet:['ზედა სიგანე|მარცხენა ჩამოშვება|მარჯვენა ჩამოშვება','M34 125L54 112V44H246V112L266 125','150,31 33,84 266,84'],
+gutter:['ზედა სიგანე|სიღრმე|ძირის სიგანე|კიდე','M50 48H68L94 121H206L232 48H258','150,41 248,95 150,145 260,33'],
+pipe:['კვეთის სიგანე ან Ø|კვეთის სიმაღლე','M90 32H210V130H90Z','150,24 233,88'],
+elbow:['შესასვლელის სიგანე ან Ø|გამოსასვლელის სიგანე ან Ø|მხრის სიგრძე','M75 28H131V72L226 110 206 148 75 96Z M75 96L131 72','103,21 238,141 184,76'],
+funnel:['ზედა სიგანე|ყელის სიგანე ან Ø|სიმაღლე','M37 35H263L178 96V131H122V96Z M122 96H178','150,26 150,153 249,94'],
+'gutter-end':['სიგანე|სიმაღლე|ჩასმის სიღრმე','M53 39H247L217 120H83Z M65 47H235L211 111H89Z','150,29 260,87 150,144'],
+'gutter-bracket':['ღარის სიგანე|სიღრმე|სამაგრის ფეხი|ზოლის სიგანე','M55 20V87Q151 182 245 87V60H229 M65 20V83Q151 164 235 83V66','154,72 262,102 34,51 151,155'],
+'gutter-corner':['პირველი მხარი|მეორე მხარი|ღარის სიგანე','M63 26H122V86H249V134H63Z M63 134L122 86','39,83 181,154 94,21'],
+'pipe-bracket':['კვეთის სიგანე ან Ø|სიმაღლე|კედლიდან დაშორება','M59 38H175V126H59Z M175 81H258 M258 47V115','117,28 36,89 216,68'],
+'window-sill':['სიღრმე|უკანა აწევა|წინა ჩამოშვება','M48 25V57L231 90V122L248 135','145,60 27,48 253,111'],
+'chimney-cap':['ქუდის სიგანე|ძირის სიგანე|სიმაღლე|სიღრმე','M30 69L150 26 270 69Z M80 69V128H220V69 M68 128H232','147,90 148,150 244,110 149,21'],
+'vent-cap':['ქუდის სიგანე|მილის დიამეტრი|სიმაღლე','M50 60L150 30 250 60Z M115 80H185V133H115Z M104 60V80H196V60','150,24 150,154 213,113'],
+custom:['სიგანე|სიმაღლე|დამატებითი ზომა|დამატებითი ზომა','M56 39H244V125H56Z','150,28 264,86 150,149 35,85']}
+let i=Math.max(0,items.findIndex(p=>p.slug===location.hash.slice(1))), j=0, dirty=false, timer, busy=null, seq=0
+const p=()=>items[i], row=()=>p().rows[j], status=(s,e=false)=>{$('state').textContent=s;$('state').className=e?'err':''}
+function nav(){
+ $('parts').replaceChildren(...items.map((v,k)=>new Option((v.ok?'✓ ':v.rev?'◐ ':'○ ')+v.name,k)))
+ $('parts').value=i
+ const done=items.filter(v=>v.ok).length
+ $('count').textContent='დადასტურებულია '+done+' / '+items.length+' · მონახაზი '+items.filter(v=>v.rev&&!v.ok).length
+ $('progress').max=items.length;$('progress').value=done
+ $('prev').disabled=!i;$('next').disabled=i===items.length-1
+}
+async function send(action='save',file){
+ if(busy){if(!await busy)return false;if(action==='save'&&!dirty)return true}
+ const v=p(), version=seq, data=new FormData()
+ for(const [k,val] of Object.entries({action,slug:v.slug,rev:v.rev,rows:JSON.stringify(v.rows),csrfmiddlewaretoken:document.querySelector('[name=csrfmiddlewaretoken]').value}))data.append(k,val)
+ if(file)data.append('photo',file)
+ status('ინახება…')
+ busy=(async()=>{try{
+ const res=await fetch(location.pathname,{method:'POST',body:data})
+ if(!res.ok){status(({409:'სხვა ცვლილებაა შენახული. გადააკოპირე შენი პასუხები და განაახლე გვერდი.',422:'შეამოწმე ყველა ვარიანტის აუცილებელი ველები, ზომები და ლისტიდან გამოსავალი.',403:'წვდომა შეწყდა. განაახლე გვერდი ან მოითხოვე ახალი ბმული.'})[res.status]||'ვერ შეინახა. შეამოწმე რიცხვები ან ფოტო.',true);return false}
+ const r=await res.json();v.rev=r.rev;v.ok=r.ok&&seq===version
+ if(action==='save'&&seq===version)dirty=false
+ if(action==='approve')v.approved=JSON.parse(data.get('rows'))
+ if(action==='photo'||action==='remove')v.photo=action==='photo'
+ nav();status(dirty?'ცვლილება შესანახია':v.ok?'✓ დადასტურებულია':'✓ მონახაზი შენახულია');return true
+ }catch{status('კავშირი გაწყდა. დააჭირე შენახვას ხელახლა.',true);return false}finally{busy=null}})()
+ return busy
+}
+async function flush(){clearTimeout(timer);if(busy&&!await busy)return false;while(dirty)if(!await send())return false;return true}
+function change(){dirty=true;p().ok=false;seq++;status('ცვლილება შესანახია');clearTimeout(timer);timer=setTimeout(flush,700)}
+window.onbeforeunload=e=>{if(dirty||busy){e.preventDefault();e.returnValue=''}}
+document.onvisibilitychange=()=>{if(document.hidden)flush()}
+async function go(k,n=0){if(!await flush()){nav();return}i=k;j=n;history.replaceState(null,'','#'+p().slug);render();window.scrollTo(0,0)}
+$('parts').onchange=e=>go(+e.target.value);$('next').onclick=()=>go(i+1);$('prev').onclick=()=>go(i-1)
+function render(){
+ nav();if(!items.length)return
+ let v=p();if(!v.rows.length)v.rows.push({})
+ const [labels,path,points]=Object.hasOwn(specs,v.slug)?specs[v.slug]:specs.custom
+ status(v.ok?'✓ დადასტურებულია':v.rev?'✓ მონახაზი შენახულია':'ახალი ბარათი')
+ $('editor').innerHTML=`<section><h2 id="name"></h2><svg viewBox="0 0 300 165" aria-label="ზომების სქემა" role="img"><defs><pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 12V0H12" fill="none" stroke="#d8e7ee"/></pattern></defs><rect width="300" height="165" fill="url(#grid)"/><path d="${path}" stroke="#174661" fill="none" stroke-width="4" stroke-linejoin="round"/>${points.split(' ').map((xy,k)=>'<text transform="translate('+xy+')" font-weight="bold" fill="#b34718" text-anchor="middle">'+'ABCD'[k]+'</text>').join('')}</svg>
+<small>საორიენტაციო სქემა · მასშტაბი პირობითია. განსხვავებული ფორმის შემთხვევაში ატვირთე ფოტო და აღწერე განსხვავება.</small>
+<div id="photo"></div><label>დეტალის ფოტო · მაქს. 5 მბ<input id="upload" type="file" accept="image/jpeg,image/png,image/webp"></label></section>
+<section><label>სტანდარტული ვარიანტი<select id="variants"></select></label><small>თითო სიგრძე ან კვეთი ცალკე ვარიანტად დაამატე. ყველა ზომა მილიმეტრებშია. 1,25 მ = 1250 მმ.</small>
+<div id="fields" class="grid"></div><output id="check"></output>
+<button id="save">შენახვა</button><button class="alt" id="add">+ სხვა ზომის დამატება</button><button class="alt" id="del">ვარიანტის წაშლა</button></section>
+<section id="review" hidden><h2>დადასტურება</h2><small>შეამოწმე სქემა და ყველა ვარიანტი. კალკულატორი იყენებს ბოლო დადასტურებულ მონაცემებს.</small><button id="approve">ყველა ვარიანტის დადასტურება</button><div id="calc"></div></section>`
+ $('name').textContent=v.name
+ function photo(){
+ $('photo').replaceChildren()
+ if(v.photo){let im=new Image(),b=document.createElement('button');im.src='?photo='+encodeURIComponent(v.slug)+'&v='+v.rev;b.textContent='ფოტოს წაშლა';b.className='alt';b.onclick=async()=>{if(confirm('წაიშალოს ფოტო?')&&await flush()&&await send('remove'))photo()};$('photo').append(im,b)}
+ }
+ photo();$('upload').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>5000000)return status('ფოტო 5 მბ-ზე დიდია',true);if(await flush()&&await send('photo',f))photo()}
+ v.rows.forEach((r,k)=>$('variants').add(new Option((k+1)+' · '+(r.title||r.length&&r.length+' მმ'||'ვარიანტი'),k)))
+ $('variants').value=j;$('variants').onchange=e=>go(i,+e.target.value)
+ function field(k,label,opts){
+ const wrap=document.createElement('label'), el=document.createElement(opts?'select':k==='note'?'textarea':'input')
+ wrap.textContent=label;el.id='f'+k
+ if(opts){el.add(new Option('აირჩიე',''));for(let [key,name] of Object.entries(opts))el.add(new Option(name,key))}
+ else if(['title','shape','material','fixing','note','colour'].includes(k)){wrap.className='wide';el.maxLength=k==='note'?1200:120}
+ else{el.inputMode='decimal';el.maxLength=12}
+ el.value=row()[k]||'';el.oninput=()=>{row()[k]=el.inputMode==='decimal'?el.value.replace(',','.'):el.value;change();preview()}
+ wrap.append(el);$('fields').append(wrap)
+ }
+ field('title','ვარიანტის სახელი');field('mode','გათვლის წესი *',{sheet:'ლისტიდან ჭრა',ready:'მზა დეტალი'})
+ field('shape','ფორმა / კვეთი (მაგ. მრგვალი ან კვადრატული)')
+ labels.split('|').forEach((l,k)=>field('ABCD'[k],'ABCD'[k]+' · '+l))
+ field('angle','კუთხე (°)');field('length','L · ერთი ცალის სიგრძე')
+ field('low','მინ. სიგრძე');field('high','მაქს. სიგრძე')
+ field('material','მასალა *');field('colour','ფერი / RAL');field('thickness','სისქე');field('width','გაშლა ნაკერით')
+ field('minW','მინ. გაშლა');field('maxW','მაქს. გაშლა')
+ field('seam','ნაკერის მარაგი');field('lap','გადადება (ან 0)')
+ field('stock','ლისტის სიგანე');field('stockL','ლისტის სიგრძე')
+ field('direction','ჭრის მიმართულება',{long:'სიგრძეზე',cross:'განივად'});field('yieldCount','ცალი ლისტიდან')
+ field('spacing','სამაგრის ბიჯი');field('fixing','შეერთება / თავსებადი დეტალები')
+ field('unit','ფასის ერთეული *',{m:'მეტრი',pc:'ცალი'});field('price','ფასი ₾ *')
+ field('note','შენიშვნა / სხვა ზომები')
+ function preview(){
+ const r=row(),cross=r.direction==='cross',w=cross?r.stockL:r.stock,l=cross?r.stock:r.stockL
+ $('check').textContent=r.mode==='ready'?'მიუთითე მზა დეტალის სრული ფასი, ფორმა ან A ზომა. მეტრის ფასისთვის მიუთითე L.':'მიუთითე მხოლოდ დამზადების ფასი. დასადასტურებლად საჭიროა ფორმა ან A, სისქე, გაშლა, L, გადადება, ლისტის ორივე ზომა, ჭრის მიმართულება და ცალების რაოდენობა.'
+ if(r.mode==='sheet'&&r.direction&&w*l*r.width*r.length>0){
+ const num=Math.floor(w/r.width)*Math.floor(l/r.length)
+ $('check').textContent+='\nმაქს. '+num+' ცალი ერთ მიმართულებაზე · '+(num*r.length/1000).toFixed(2)+' მ. გამოიყენე ზუსტი გაშლა, მაგ. 312,5 მმ.'
+ }}
+ preview()
+ $('save').onclick=async()=>{if(!dirty)change();await flush()}
+ $('add').disabled=v.rows.length>=25;$('add').onclick=async()=>{if(await flush()){v.rows.push({...row(),title:'',length:'',yieldCount:''});j++;render();change()}}
+ $('del').hidden=v.rows.length===1;$('del').onclick=async()=>{if(confirm('წაიშალოს ეს ვარიანტი?')&&await flush()){v.rows.splice(j,1);j=0;render();change()}}
+ if(!admin)return
+ $('review').hidden=false
+ $('approve').onclick=async()=>{if(await flush()&&await send('approve')&&!dirty)render()}
+ if(!v.approved.length)return
+ $('calc').innerHTML='<h2>დადასტურებული ზომების კალკულატორი</h2><label>ვარიანტი<select id="pick"></select></label><label id="metal">მასალა<select id="sheet"></select></label><label id="run">ერთი მონაკვეთის სიგრძე (მმ)<input type="number" min="1" id="span"></label><label id="qty">რაოდენობა<input id="q" type="number" min="1" value="1"></label><output id="answer"></output><small>სრული ცალებით, ნარჩენის ხელახალი გამოყენების გარეშე. ფასდაკლება და მონტაჟი გამორიცხულია.</small>'
+ v.approved.forEach((r,k)=>$('pick').add(new Option((k+1)+' · '+(r.title||r.shape||'')+' '+(r.length||'')+' მმ · '+r.material,k)))
+ function calculate(reset){
+ const r=v.approved[$('pick').value],cut=r.mode==='sheet',q=+$('q').value,out=$('answer')
+ $('metal').style.display=cut?'':'none';$('run').style.display=cut?'':'none'
+ if(reset){$('span').value=r.length||'';$('sheet').replaceChildren(new Option('აირჩიე მასალა',''))
+ for(const [k,s] of Object.entries(sheets))if(+s.thickness===+r.thickness&&+s.width===+r.stock)$('sheet').add(new Option(k,k))}
+ const l=+r.length,o=+r.lap,t=+$('span').value
+ if(!Number.isSafeInteger(q)||q<1||q>100000||cut&&(!(t>0)||t>10000000))return out.textContent='შეამოწმე რაოდენობა და სიგრძე'
+ const n=q*(cut?Math.max(1,Math.ceil((t-o)/(l-o))):1),work=n*r.price*(r.unit==='m'?l/1000:1)
+ if(!cut)return out.textContent=work.toFixed(2)+' ₾'
+ const sheetsNeeded=Math.ceil(n/r.yieldCount),area=sheetsNeeded*r.stock*r.stockL/1e6,used=n*l*r.width/1e6
+ out.textContent=n+' ცალი · '+sheetsNeeded+' ლისტი · '+area.toFixed(3)+' მ²\nნარჩენი '+(area-used).toFixed(3)+' მ² · დამზადება '+work.toFixed(2)+' ₾'
+ const s=sheets[$('sheet').value]
+ out.textContent+=s?'\nსულ სრული ლისტებით '+(work+area*s.rate/100).toFixed(2)+' ₾':'\nმასალის ფასისთვის აირჩიე შესაბამისი ლისტი. თუ სიაში არ არის, ფასი დასაზუსტებელია.'
+ }
+ $('calc').oninput=e=>calculate(e.target.id==='pick');calculate(true)
+}
+render()
+</script></html>
