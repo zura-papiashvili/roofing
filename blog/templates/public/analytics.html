@@ -38,6 +38,12 @@
     fetch("{% url 'public_analytics' %}",{method:"POST",body:data,credentials:"same-origin",keepalive:true}).catch(()=>{});
   }
   track("view");
+  const contact = document.getElementById("calc-contact");
+  if(contact){
+    track("calc_open");
+    contact.addEventListener("focusin",()=>track("calc_start"),{once:true});
+    window.addEventListener("limona-unlocked",()=>track("calc_result"),{once:true});
+  }
   {% if saved %}track("quote_sent");{% endif %}
   document.addEventListener("click",function(e){
     const link=e.target.closest("a[href]");

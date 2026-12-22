@@ -1,5 +1,6 @@
 {% extends "public/base.html" %}
 {% block content %}
+<style>.roof-builder [hidden],#calc-contact[hidden]{display:none!important}</style>
 <section class="section roof-builder"><div class="wrap">
   <p class="crumb"><a href="{{ home_url }}">{{ copy.nav_home }}</a> / {{ t.title }}</p>
   <h1 class="rb-title">{{ t.title }}</h1><p class="muted">{{ t.intro }}</p>
@@ -36,10 +37,11 @@
       <div class="rb-canvas-header"><span><b id="rb-current-type">{{ t.gable }}</b> <span id="rb-dims"></span></span><span class="muted">{{ t.orbit }}</span></div>
       <canvas id="rb-canvas" width="1000" height="680" role="img" aria-label="{{ t.title }}"></canvas>
       <div class="rb-orbit"><button type="button" data-orbit="left" aria-label="Rotate left">↶</button><button type="button" data-orbit="right" aria-label="Rotate right">↷</button><button type="button" data-orbit="minus" aria-label="Zoom out">−</button><button type="button" data-orbit="plus" aria-label="Zoom in">+</button><button type="button" data-orbit="reset">{{ t.reset }}</button></div>
-      <div class="rb-metrics"><div><small>{{ t.area }}</small><b id="rb-area">—</b></div><div><small>{{ t.parts_count }}</small><b id="rb-count">—</b></div><div><small>{{ t.total }}</small><b id="rb-total">—</b></div></div>
+      <div class="rb-metrics" hidden><div><small>{{ t.area }}</small><b id="rb-area">—</b></div><div><small>{{ t.parts_count }}</small><b id="rb-count">—</b></div><div><small>{{ t.total }}</small><b id="rb-total">—</b></div></div>
     </div>
   </div>
-  <section class="card rb-breakdown"><div class="section-head"><h2>{{ t.parts }}</h2><button class="btn alt" type="button" id="rb-reset">{{ t.measure_reset }}</button></div>
+  {% include "public/calculator_contact.html" with calculator_kind="roof" %}
+  <section class="card rb-breakdown" hidden><div class="section-head"><h2>{{ t.parts }}</h2><button class="btn alt" type="button" id="rb-reset">{{ t.measure_reset }}</button></div>
     <div id="rb-list" class="rb-list"></div><p class="muted" id="rb-empty" hidden>{{ t.no_parts }}</p><p class="muted" id="rb-unpriced" hidden>{{ t.unpriced }}</p>
     <p class="muted">{{ t.note }}</p><p class="muted">{{ t.manual }}</p>
     <div class="actions"><a class="btn" id="rb-quote" href="{{ quote_url }}" hidden>{{ t.quote }}</a><button class="btn alt" type="button" id="rb-copy">{{ t.copy }}</button><span id="rb-status" role="status"></span></div>

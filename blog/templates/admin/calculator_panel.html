@@ -1,0 +1,33 @@
+<!doctype html><html lang="ka"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>განაცხადები · LIMONA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f4;color:#152d30;font:14px/1.6 system-ui,sans-serif}
+main,nav{max-width:1180px;margin:auto;padding:18px}header{background:#142b31;color:white}nav,.row,form{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav b{color:#e5ee72;letter-spacing:3px}nav a{color:white}a{color:#026759;text-decoration:none;font-weight:600}h1{font-size:clamp(21px,3vw,30px);margin:0}h2{font-size:16px;margin:0 0 10px}p{margin:4px 0;color:#536b70}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+article,section,details{background:white;border:1px solid #dfe7e5;border-radius:14px;padding:17px;min-width:0}
+article strong{display:block;font-size:30px;line-height:1.4}article:first-child{background:#ddea82}
+select,button,.pill{border:1px solid #cddbd7;padding:10px;border-radius:9px;background:white;font:inherit;color:inherit}
+button,.active{background:#124b47;color:white;cursor:pointer}summary{cursor:pointer;font-weight:600}
+.line{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #edf1ef;padding:8px 0;overflow-wrap:anywhere}
+section,details{margin:14px 0}.lead{padding:16px 0;border-top:1px solid #e4ebe9;overflow-wrap:anywhere}
+.lead details{margin:7px 0;padding:8px 12px;background:#f7f9f8;font-size:13px}.lead p{white-space:pre-wrap}
+.chart{display:flex;gap:2px;align-items:end;height:85px;margin:8px 0}.chart i{background:#188778;flex:1;border-radius:4px 4px 0 0;min-height:2px}
+@media(max-width:780px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}article,main,section{padding:12px}.groups{grid-template-columns:1fr}form select{max-width:100%}.row{gap:7px}}
+</style><header><nav><b>LIMONA</b><a href="/admin/">მართვის პანელი ↗</a></nav></header>
+<main><div class="row"><div><h1>კალკულატორის განაცხადები</h1><p>{{ start|date:"d.m.Y" }} – {{ today|date:"d.m.Y" }} · თბილისი</p></div>
+<div class="row">{% for n in periods %}<a class="pill {% if n == days %}active{% endif %}" href="?days={{ n }}">{{ n }} დღე</a>{% endfor %}</div></div>
+<div class="grid">{% for name,value in metrics %}<article>{{ name }}<strong>{{ value }}</strong></article>{% endfor %}</div>
+<p>ნახვები და კლიკები მთელ საიტს მოიცავს. ფორმის ჩვენება, დაწყება და შედეგის გახსნა მხოლოდ ანალიტიკის ჩართულობისას აღირიცხება. განაცხადები ითვლება საკონტაქტო ფორმის შენახვისას.</p>
+<section><h2>დღიური განაცხადები</h2><div class="chart">{% for date,v,n in trend %}<i title="{{ date|date:'d.m' }} · {{ n }}" style="height:{% widthratio n peak 100 %}%"></i>{% endfor %}</div>
+<div class="row"><small>{{ start|date:"d.m" }}</small><small>დღიური მაქსიმუმი · {{ peak }}</small><small>{{ today|date:"d.m" }}</small></div>
+<details><summary>თარიღი · გვერდის ნახვები / განაცხადები</summary>{% for date,v,n in trend reversed %}<div class="line">{{ date|date:"d.m.Y" }}<b>{{ v }} / {{ n }}</b></div>{% endfor %}</details></section>
+<div class="grid groups">{% for title,rows in groups %}<article><h2>{{ title }}</h2>{% for label,num in rows %}<div class="line">{{ label }}<b>{{ num }}</b></div>{% empty %}ჯერ მონაცემები არ არის{% endfor %}</article>{% endfor %}</div>
+<section id="list"><h2>განაცხადები · {{ page.paginator.count }}</h2>
+<form action="#list"><input type="hidden" name="days" value="{{ days }}"><select aria-label="სტატუსი" name="status"><option value="">ყველა სტატუსი</option>{% for k,v in statuses %}<option value="{{ k }}" {% if status == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+<select name="kind" aria-label="კალკულატორი"><option value="">ყველა კალკულატორი</option>{% for k,v in kinds %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select><button>გაფილტვრა</button></form>
+<p>თანხა მომხმარებლის ბრაუზერში გამოთვლილი პირველადი შეფასებაა. შეკვეთამდე გადაამოწმეთ.</p>
+{% for lead in page %}<div class="lead"><div class="row"><b>{{ lead.customer_name }}</b><a href="tel:{{ lead.phone }}">{{ lead.phone }}</a><span>{{ lead.created_at|date:"d.m.Y H:i" }} · {{ lead.origin }}</span><a href="{% url 'limona_admin:store_quoterequest_change' lead.pk %}">{{ lead.get_status_display }} ↗</a></div>
+<details><summary>{{ lead.tool }} · {{ lead.product_name }}</summary><p>{{ lead.details }}</p></details></div>{% empty %}<p>ამ პერიოდში შესაბამისი განაცხადები არ არის.</p>{% endfor %}
+<div class="row">{% if page.has_previous %}<a href="?days={{ days }}&amp;status={{ status|urlencode }}&amp;kind={{ kind|urlencode }}&amp;p={{ page.previous_page_number }}#list">← წინა</a>{% endif %}{% if page.has_next %}<a href="?days={{ days }}&amp;status={{ status|urlencode }}&amp;kind={{ kind|urlencode }}&amp;p={{ page.next_page_number }}#list">შემდეგი →</a>{% endif %}</div>
+</section></main></html>

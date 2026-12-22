@@ -85,20 +85,21 @@
       <div class="sheet-info">
         <div id="sheet-error" role="alert"{% if not error %} hidden{% endif %}>{{ error|default:"" }}</div>
         {% if choices %}
-        <div id="sheet-prices"{% if not result %} hidden{% endif %}>
+        {% include "public/calculator_contact.html" with calculator_kind="sheet" calculator_slug=calc_slug %}
+        <div id="sheet-prices" hidden>
           <div class="sheet-between sheet-total" aria-live="polite" aria-atomic="true">
-            <strong>{{ t.estimate }}</strong><output id="total">{{ result.total }} ₾</output>
+            <strong>{{ t.estimate }}</strong><output id="total">—</output>
           </div>
-          <div class="sheet-between"><span>{{ t.unit }}</span><b id="unit">{{ result.unit }} ₾</b></div>
-          <div class="sheet-between"><span>{{ t.metal }} <small id="area"></small></span><b id="metal">{{ result.material }} ₾</b></div>
-          <div class="sheet-between"><span>{{ t.work }} <small>≈ {{ labour|floatformat:2 }} ₾/{{ t.m }}</small></span><b id="work">{{ result.work }} ₾</b></div>
+          <div class="sheet-between"><span>{{ t.unit }}</span><b id="unit">—</b></div>
+          <div class="sheet-between"><span>{{ t.metal }} <small id="area"></small></span><b id="metal">—</b></div>
+          <div class="sheet-between"><span>{{ t.work }} <small>≈ {{ labour|floatformat:2 }} ₾/{{ t.m }}</small></span><b id="work">—</b></div>
           <details class="sheet-cut">
             <summary>{{ t.cuts }}</summary>
             <div id="sheet-bar" hidden aria-hidden="true"></div>
-            <div class="sheet-between"><span>{{ t.strips }}</span><b id="strips">{{ result.strips }}</b></div>
-            <div class="sheet-between"><span>{{ t.trim }}</span><b id="trim">{{ result.trim }} {{ t.mm }}</b></div>
-            <div class="sheet-between"><span>{{ t.sheets }}</span><b id="sheets">{{ result.sheets }}</b></div>
-            <div class="sheet-between"><span>{{ t.whole }}</span><b id="whole">{{ result.whole }} ₾</b></div>
+            <div class="sheet-between"><span>{{ t.strips }}</span><b id="strips">—</b></div>
+            <div class="sheet-between"><span>{{ t.trim }}</span><b id="trim">—</b></div>
+            <div class="sheet-between"><span>{{ t.sheets }}</span><b id="sheets">—</b></div>
+            <div class="sheet-between"><span>{{ t.whole }}</span><b id="whole">—</b></div>
           </details>
           <small>{{ t.rule }}</small>
         </div>
