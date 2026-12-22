@@ -102,6 +102,7 @@ function getDimensions(){
  return {type,length,width,height:value("height"),pitch:value("pitch"),overhang:value("overhang"),wingWidth:value("wingWidth"),wingLength:value("wingLength"),roofColor:palette[$("rb-roof-color").value]};
 }
 function areaOf(p){let x=0,y=0,z=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];x+=(a[1]-b[1])*(a[2]+b[2]);y+=(a[2]-b[2])*(a[0]+b[0]);z+=(a[0]-b[0])*(a[1]+b[1]);}return Math.hypot(x,y,z)/2}
+window.addEventListener("limona-unlocked",()=>refresh());
 function refresh(editing=null){
  d=getDimensions();let g=E.geometry(d);auto=E.measure(d,g);let total=0,count=0;unpriced=false;const lines=[];
  for(const p of productRows){
@@ -122,6 +123,13 @@ function refresh(editing=null){
  }
  mesh=E.roofMesh(d,parts);E.draw(canvas,mesh,activeView);
  $("rb-current-type").textContent=t[d.type];$("rb-dims").textContent="· "+format.format(d.length)+" × "+format.format(d.width)+" "+t.m;
+ const unlocked=window.limonaResult([JSON.stringify(d),$("rb-material").value,$("rb-thickness").value+" mm",money.format(total)+" ₾",...lines].join("\n"));
+ if(!unlocked){
+   for(const c of Object.values(controls)){c.total.textContent="—";c.plan.textContent="";c.quantity.value=""}
+   return;
+ }
+ document.querySelector(".rb-metrics").hidden=false;
+ document.querySelector(".rb-breakdown").hidden=false;
  $("rb-area").textContent=format.format(g.roofs.reduce((s,p)=>s+areaOf(p),0))+" m²";
  $("rb-count").textContent=String(count);$("rb-total").textContent=money.format(total)+" ₾";
  $("rb-unpriced").hidden=!unpriced;$("rb-empty").hidden=count!==0;

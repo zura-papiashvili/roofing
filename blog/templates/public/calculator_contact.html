@@ -1,0 +1,57 @@
+<form id="calc-contact" method="post" action="{% url 'calculator_contact' %}" data-kind="{{ calculator_kind }}" data-slug="{{ calculator_slug|default:'' }}" style="margin:18px 0;padding:18px;border:1px solid #ccd5d2;border-radius:14px;background:#f7f9f6;color:#182727">
+{% csrf_token %}
+
+<p id="calc-policy" style="font-size:13px;line-height:1.55"></p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px">
+<label><span></span><input name="first" autocomplete="given-name" maxlength="49" required></label>
+<label><span></span><input name="last" autocomplete="family-name" maxlength="49" required></label>
+<label><span></span><input name="phone" autocomplete="tel" type="tel" inputmode="tel" maxlength="32" required></label>
+</div>
+<style>#calc-contact input:not([type=hidden]){display:block;width:100%;min-width:0;margin:5px 0 10px;padding:11px;font-size:16px;background:white;border:1px solid #aebab8;border-radius:8px;color:#172524}#calc-contact label{font-size:13px}#calc-contact [aria-invalid=true]{outline:2px solid #b83719}</style>
+<button type="submit" class="btn"></button>
+<div role="alert" style="color:#a52f18;margin-top:6px"></div>
+<noscript>JavaScript is required.</noscript>
+</form>
+<script>
+(()=>{
+ const f=document.getElementById("calc-contact"), lang="{{ language|escapejs }}";
+ const words=({
+ ka:["სახელი","გვარი","ტელეფონი","შედეგის ნახვა","შეავსეთ სამივე ველი. ლიმონა შეინახავს თქვენს საკონტაქტო მონაცემებსა და გამოთვლის დეტალებს, რომ ამ განაცხადზე დაგიკავშირდეთ.","შეამოწმეთ მონიშნული ველები. ნომერი უნდა შეიცავდეს 8–15 ციფრს.","შენახვა ვერ მოხერხდა. სცადეთ მოგვიანებით.","ჯერ შეამოწმეთ კალკულატორის მონაცემები."],
+ en:["First name","Last name","Phone","Show result","Complete all fields. Limona will save your contact and calculation details to follow up on this enquiry.","Check the highlighted fields. Use 8–15 digits for the phone number.","Could not save. Please retry later.","Check the calculator inputs first."],
+ ru:["Имя","Фамилия","Телефон","Показать результат","Заполните все поля. Limona сохранит ваши контакты и параметры расчёта для связи по этой заявке.","Проверьте выделенные поля. В номере должно быть 8–15 цифр.","Не удалось сохранить. Попробуйте позже.","Проверьте параметры расчёта."]
+ })[lang];
+ const btn=f.querySelector("button"), error=f.querySelector('[role="alert"]');
+ f.querySelectorAll("label span").forEach((el,i)=>el.textContent=words[i]);
+ btn.textContent=words[3];f.querySelector("#calc-policy").textContent=words[4];
+ let key,summary="",ready=false;
+ window.limonaResult=(value)=>{summary=value;return ready};
+ f.addEventListener("submit",async e=>{
+   e.preventDefault();
+   if(ready||btn.disabled)return;
+   error.textContent="";
+   f.querySelectorAll("input").forEach(el=>el.removeAttribute("aria-invalid"));
+   if(!summary){error.textContent=words[7];return}
+   const data=new FormData(f);
+   let source="unknown";
+   try{if(!navigator.globalPrivacyControl && navigator.doNotTrack!=="1")source=sessionStorage.getItem("limona_source")||source}catch{}
+   if(!key){
+     const bytes=crypto.getRandomValues(new Uint8Array(16));
+     key=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+   }
+   Object.entries({kind:f.dataset.kind,slug:f.dataset.slug,key,lang,source,summary:summary.slice(0,1800)}).forEach(([k,v])=>data.set(k,v));
+   btn.disabled=true;
+   try{
+     const response=await fetch(f.action,{method:"POST",body:data,credentials:"same-origin"});
+     const result=await response.json();
+     if(!response.ok||!result.ok){
+       const fields=(result.fields||[]).map(k=>f.elements.namedItem(k)).filter(Boolean);
+       fields.forEach(el=>el.setAttribute("aria-invalid","true"));
+       if(fields.length){fields[0].focus();error.textContent=words[5];return}
+       throw Error();
+     }
+     ready=true;f.reset();f.hidden=true;f.style.display="none";
+     window.dispatchEvent(new Event("limona-unlocked"));
+   }catch{error.textContent=words[6]}finally{btn.disabled=false}
+ });
+})();
+</script>

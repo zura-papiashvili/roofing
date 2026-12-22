@@ -1,9 +1,12 @@
+from . import calculator_contacts
 from . import technical
 from django.urls import path
 from . import public_seo, quotes, sheet_calculator, craftsman_survey, admin_setup, analytics, mcp_oauth, mcp_api, roof_builder, offers
 from store.catalogue_admin import catalogue_admin
 
 urlpatterns = [
+    path("calculator-contact/", calculator_contacts.capture, name="calculator_contact"),
+    path("staff/", catalogue_admin.admin_view(calculator_contacts.panel), name="calculator_panel"),
     path("admin/technical/", catalogue_admin.admin_view(technical.cards), name="technical_admin"),
     path("workshop/specs/<str:key>/", technical.cards, name="technical_cards"),
     path("offer/<str:token>/", offers.offer_view, name="offer_view"),

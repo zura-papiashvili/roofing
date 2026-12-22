@@ -8,6 +8,7 @@
 </select>
 <label for="estimate-quantity">{{ copy.estimate_quantity }}</label>
 <input id="estimate-quantity" type="number" inputmode="decimal" value="1" min="0.01" max="1000000" step="0.01" style="display:block;width:100%;padding:10px;margin:6px 0 12px">
+{% include "public/calculator_contact.html" with calculator_kind="unit" calculator_slug=item.slug %}
 <p><strong>{{ copy.estimate_total }}: <output id="estimate-total" aria-live="polite">—</output></strong></p>
 <p class="muted">{{ copy.estimate_note }}</p>
 <noscript>{{ copy.estimate_note }}</noscript>
@@ -20,8 +21,11 @@ const piece=unit.value==="piece";
 qty.step=piece?"1":"0.01";qty.min=piece?"1":"0.01";
 const n=qty.valueAsNumber, price=Number(unit.selectedOptions[0].dataset.price);
 const total=n*price;
-out.textContent=Number.isFinite(n)&&n>0&&qty.checkValidity()&&Number.isFinite(total)&&price>=0?format.format(total):"—";
+const valid=Number.isFinite(n)&&n>0&&qty.checkValidity()&&Number.isFinite(total)&&price>=0;
+const show=window.limonaResult(valid?n+" "+unit.selectedOptions[0].textContent+" · "+format.format(total):"");
+out.textContent=show&&valid?format.format(total):"—";
 }
+window.addEventListener("limona-unlocked",calculate);
 unit.addEventListener("change",()=>{if(unit.value==="piece"&&Number.isFinite(qty.valueAsNumber)&&qty.valueAsNumber>0)qty.value=Math.ceil(qty.valueAsNumber);calculate();});qty.addEventListener("input",calculate);calculate();
 })();
 </script>

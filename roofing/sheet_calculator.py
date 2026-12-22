@@ -141,7 +141,7 @@ def calculator(request, lang="ka", slug=None):
         title=t["title"] + " | LIMONA", description=t["intro"], indexable=False,
         analytics_page="catalogue", t=t, product_name=getattr(product, "name_" + lang, ""),
         choices=[(k, PROFILES[k][LANG_INDEX[lang]]) for k in choices],
-        lengths=lengths, fields=fields, args=args, selection=selection, error=error, result=result,
+        lengths=lengths, fields=fields, calc_slug=slug or "", args=args, selection=selection, error=error, result=result,
         variants=[sheet_option(k, v) for k, v in CATALOGUE.items()],
         config={"catalogue": CATALOGUE, "keys": KEYS, "labels": t, "rate": fabrication_rate(),
                 "quote": quote_path, "default": DEFAULT_SHEET},

@@ -119,7 +119,8 @@
     byId("sheet-error").hidden = !error;
     if (shape) {
       label("sheet-unfolded",Number.isFinite(width) ? mm(width) + " / " + mm(sheet.width) : "—");
-      byId("sheet-prices").hidden = !!error;
+      byId("sheet-prices").hidden = true;
+      if(error)window.limonaResult("");
       label("quick-total","—");
     }
     if (quoteLink) {
@@ -150,6 +151,10 @@
     const metal = Math.round(area * sheet.rate / 1e6);
     const work = Math.round(length * quantity * rate / 1000);
     const unit = Math.round((width * length * sheet.rate + length * rate * 1000) / 1e6);
+    if(!window.limonaResult(Array.from(params,([k,v])=>k+"="+v).join(" · ")+" · "+money(metal+work)))return;
+    byId("sheet-prices").hidden=false;
+    const mobile=document.querySelector(".sheet-mobile-price");
+    if(mobile)mobile.hidden=false;
     label("area","· " + measure.format(area / 1e6) + " " + t.m + "²");
     label("total",money(metal+work));
     label("quick-total",money(metal+work));
@@ -178,7 +183,7 @@
     byId("sheet-basic").hidden = byId("sheet-submit").hidden = true;
     byId("sheet-filters").hidden = document.querySelector(".sheet-preview").hidden = false;
     const quick = document.querySelector(".sheet-mobile-price");
-    if (quick) quick.hidden = false;
+    if (quick && !byId("sheet-prices")?.hidden) quick.hidden = false;
   }
   form.querySelector("select[name=length]")?.addEventListener("change",update);
   for (const input of [finish,origin,gauge,stock]) input.addEventListener("change",filter);
@@ -195,6 +200,7 @@
     byId("sheet-result").scrollIntoView();
   });
   window.addEventListener("pageshow",e => { if (e.persisted) start(); });
+  window.addEventListener("limona-unlocked",update);
   start();
 })();
 </script>
