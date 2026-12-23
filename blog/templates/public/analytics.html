@@ -59,41 +59,44 @@
   document.addEventListener("submit",function(e){if(e.target.classList.contains("search"))track("search");});
 })();
 </script>
-<div id="ga-choice" hidden style="position:fixed;bottom:82px;left:4%;width:min(92%,420px);box-sizing:border-box;padding:16px;background:white;color:#152634;border-radius:14px;box-shadow:0 4px 28px #0003;z-index:9999;font-size:14px">
-{% if language == "ka" %}დავუშვათ Google Analytics-ის ქუქიები? Google მიიღებს ინფორმაციას გვერდების ნახვებისა და საიტზე მოქმედებების შესახებ.{% elif language == "ru" %}Разрешить файлы cookie Google Analytics? Google получит данные о просмотрах и действиях на сайте.{% else %}Allow Google Analytics cookies? Google will receive page views and information about site interactions.{% endif %}
-<div style="display:flex;gap:10px;margin-top:12px"><button type="button" class="btn" value="yes">{% if language == "ka" %}ვეთანხმები{% elif language == "ru" %}Разрешить{% else %}Accept{% endif %}</button><button type="button" class="btn" value="no">{% if language == "ka" %}უარი{% elif language == "ru" %}Отклонить{% else %}Decline{% endif %}</button></div></div>
+<details id="limona-privacy" style="flex-basis:100%;max-width:100%;font-size:14px;line-height:1.6;padding:10px 0">
+<summary style="cursor:pointer;text-decoration:underline">{% if language == "ka" %}კონფიდენციალურობა{% elif language == "ru" %}Конфиденциальность{% else %}Privacy{% endif %}</summary>
+{% if language == "ka" %}
+<p>ლიმონა საიტის გასაუმჯობესებლად ითვლის გვერდების ნახვებსა და მოქმედებებს. შიდა სტატისტიკისთვის ვიზიტის წყაროს ტიპი დროებით ინახება ბრაუზერის ჩანართში.</p>
+<p>Google Analytics-ს ანალიტიკური ქუქიების გარეშე ვუგზავნით მონაცემებს გვერდების ნახვისა და საიტზე აქტივობის შესახებ. Google იღებს ტექნიკურ ინფორმაციასაც, მათ შორის IP მისამართს კავშირისას. სარეკლამო პერსონალიზაცია გამორთულია. Google Analytics-ის გამოსართავად ჩართეთ ბრაუზერში Global Privacy Control.</p>
+<p>ფორმაში მითითებულ სახელსა და ტელეფონს ვიყენებთ თქვენი მოთხოვნის დასამუშავებლად და დასაკავშირებლად. მონაცემების შესახებ კითხვების, შესწორების ან წაშლის მოთხოვნით დაგვიკავშირდით ნომერზე</p>
+{% elif language == "ru" %}
+<p>Для улучшения сайта Limona подсчитывает просмотры и действия. Категория источника визита временно хранится во вкладке браузера.</p>
+<p>Google Analytics получает данные о просмотрах и действиях без аналитических cookie. При подключении Google получает технические данные, включая IP-адрес. Персонализация рекламы отключена. Чтобы отключить Google Analytics, включите Global Privacy Control в браузере.</p>
+<p>Имя и телефон из формы используются для обработки заявки и связи с вами. По вопросам о данных, их исправлении или удалении звоните</p>
+{% else %}
+<p>Limona counts views and interactions to improve this site. The browser tab temporarily stores the traffic source category.</p>
+<p>Google Analytics receives page views and activity without analytics cookies. Google receives technical information including your IP address when connecting. Ad personalization is disabled. Enable Global Privacy Control in your browser to disable Google Analytics.</p>
+<p>We use your submitted name and phone number to handle your request and contact you. For data questions, corrections or deletion requests, call</p>
+{% endif %}
+<a style="color:inherit;text-decoration:underline" href="tel:{{ phone }}">{{ phone }}</a> · <a style="color:inherit;text-decoration:underline" href="https://policies.google.com/privacy" rel="noreferrer">Google Privacy Policy</a>
+</details>
 <script>
 (()=>{
-  if(!['limona.ge','www.limona.ge'].includes(location.hostname)||navigator.doNotTrack==='1'||window.doNotTrack==='1'||navigator.globalPrivacyControl) return;
-  const box=document.getElementById('ga-choice'), key='limona-ga-consent', id='G-59EJZ2ZK68';
-  let choice;
-  try {choice=localStorage.getItem(key)} catch {}
-  function start(){
-    window.dataLayer=window.dataLayer||[];
-    window.gtag=function(){window.dataLayer.push(arguments)};
-    window.gtag('js',new Date());
-    window.gtag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false,page_location:location.origin+location.pathname,page_referrer:document.referrer.split(/[?#]/)[0]});
-    const script=document.createElement('script');
-    script.async=true;
-    script.src='https://www.googletagmanager.com/gtag/js?id='+id;
-    document.head.append(script);
+  const footer=document.querySelector('footer .wrap');
+  if(footer){
+    const privacy=document.getElementById('limona-privacy');
+    const note=footer.querySelector('small');
+    if(note)note.replaceWith(privacy);
+    else footer.append(privacy);
   }
-  const edit=document.createElement('button');
-  edit.type='button';
-  edit.textContent='Google Analytics ⚙';
-  edit.onclick=()=>{box.hidden=false};
-  document.querySelector('footer .wrap')?.append(edit);
-  box.onclick=e=>{
-    const value=e.target.closest('button')?.value;
-    if(!value)return;
-    box.hidden=true;
-    try {localStorage.setItem(key,value)} catch {}
-    window['ga-disable-'+id]=value==='no';
-    if(value==='yes' && choice!=='yes' && !window.gtag)start();
-    choice=value;
-  };
-  if(choice==='yes')start();
-  else if(choice!=='no')box.hidden=false;
+  if(!['limona.ge','www.limona.ge'].includes(location.hostname)||navigator.doNotTrack==='1'||window.doNotTrack==='1'||navigator.globalPrivacyControl) return;
+  try {if(localStorage.getItem('limona-ga-consent')==='no')return} catch {}
+  const id='G-59EJZ2ZK68';
+  window.dataLayer=window.dataLayer||[];
+  window.gtag=function(){window.dataLayer.push(arguments)};
+  window.gtag('consent','default',{analytics_storage:'denied',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+  window.gtag('js',new Date());
+  window.gtag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false,page_location:location.origin+location.pathname,page_referrer:document.referrer.split(/[?#]/)[0],page_title:'{{ analytics_page|escapejs }}'});
+  const script=document.createElement('script');
+  script.async=true;
+  script.src='https://www.googletagmanager.com/gtag/js?id='+id;
+  document.head.append(script);
 })();
 </script>
 {% endif %}
