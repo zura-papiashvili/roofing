@@ -554,7 +554,7 @@ def product(request, slug, lang="ka"):
     return page(request, lang, "public/product.html", suffix,
                 title=item["name"] + " | LIMONA", description=_truncate_meta(item["description"]), item=item, gallery=gallery,
                 profile=p.profile, profile_dimensions=configuration(p, lang), preview_swatches=SWATCHES,
-                og_image=og_image, og_type="product",
+                og_image=og_image, og_type="product", indexable=settings.PUBLIC_INDEXING_ENABLED,
                 json_ld_blocks=[product_json_ld(item, lang, og_image, canonical_url), breadcrumb_json_ld(crumbs)])
 
 
@@ -613,6 +613,8 @@ class PublicIndexingMiddleware:
     def __call__(self, request):
         response = self.get_response(request)
         if response.headers.get("X-Robots-Tag") == "noindex, nofollow":
+            return response
+        if settings.PUBLIC_INDEXING_ENABLED and 300 <= response.status_code < 400:
             return response
         if response.get("Content-Type", "").startswith("text/html") and (
             not settings.PUBLIC_INDEXING_ENABLED or response.status_code != 200 or not response.has_header("X-Robots-Tag")
