@@ -78,4 +78,4 @@ def builder(request, lang="ka"):
                 config={"products": rows, "swatches": SWATCHES, "t": t,
                         "quoteEnabled": settings.QUOTE_REQUESTS_ENABLED and not settings.LIMONA_DEV_MODE,
                         "quote": catalogue_path(lang, "quote/")},
-                roof_builder=True, analytics_page="catalogue", indexable=settings.PUBLIC_INDEXING_ENABLED and not request.GET and bool(rows))
+                roof_builder=True, analytics_page="catalogue", indexable=settings.PUBLIC_INDEXING_ENABLED and bool(rows))

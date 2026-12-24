@@ -478,7 +478,7 @@ def public_categories(lang):
 def home(request, lang="ka"):
     featured = [] if settings.LIMONA_DEV_MODE else [card(p, lang) for p in products().order_by("-featured", "position", "id")[:6]]
     return page(request, lang, "public/home.html", cards=featured, category_links=public_categories(lang),
-                json_ld_blocks=[faq_json_ld(COPY[lang]["faq"])])
+                indexable=settings.PUBLIC_INDEXING_ENABLED, json_ld_blocks=[faq_json_ld(COPY[lang]["faq"])])
 
 
 @require_safe
@@ -532,6 +532,7 @@ def category_page(request, slug, lang="ka"):
                 category_name=name, category_description=description,
                 cards=[card(p,lang) for p in pagination], pagination=pagination,
                 analytics_page="catalogue", category_links=public_categories(lang),
+                indexable=settings.PUBLIC_INDEXING_ENABLED and not request.GET.get("page"),
                 json_ld_blocks=[breadcrumb_json_ld(crumbs)])
 
 
