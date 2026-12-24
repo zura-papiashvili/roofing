@@ -6,6 +6,7 @@ from django.core.paginator import Paginator
 from django.http import HttpResponse, HttpResponseNotModified, Http404
 from django.utils.http import quote_etag
 import hashlib
+import json
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_safe
 from django.utils.translation import override
@@ -155,7 +156,8 @@ for lang, visit_copy in VISIT_COPY.items():
 
 MARKET_COPY = {
   "ka": {
-    "title": "სახურავის აქსესუარები და თუნუქის დეტალები თბილისში | ლიმონა (LIMONA)",
+    "title": "სახურავის აქსესუარები და თუნუქის დეტალები | ლიმონა",
+    "meta_description": "სახურავის აქსესუარები, საწვიმარი ღარები (ჟოლობები) და წყალსაწრეტი მილები თბილისში, თქვენი ზომებით. თუნუქის სახელოსნო ლიმონა.",
     "intro": "ლიმონა თუნუქის სახელოსნოა თბილისში, დავით გურამიშვილის გამზირზე 188 ე. ვამზადებთ საწვიმარ ღარებს (ჟოლობებს), წყალსაწრეტ მილებსა და სახურავის აქსესუარებს თქვენი ზომებით.",
     "why": "რატომ LIMONA?",
     "benefits": [
@@ -199,7 +201,8 @@ MARKET_COPY = {
     "catalog_description": "სახურავისა და თუნუქის დეტალების კატალოგი. შეარჩიეთ პროდუქტი და შეათანხმეთ ზომები, ფასი და დამზადების პირობები თბილისში."
   },
   "ru": {
-    "title": "Кровельные аксессуары и детали из листового металла в Тбилиси | Лимона (LIMONA)",
+    "title": "Кровельные аксессуары в Тбилиси | Лимона (LIMONA)",
+    "meta_description": "Кровельные аксессуары, водосточные жёлоба и трубы по индивидуальным размерам напрямую от производителя в Тбилиси. Цех Лимона.",
     "intro": "Кровельные аксессуары и детали из листового металла по индивидуальным размерам напрямую от производителя в Тбилиси. Согласуйте форму, материал, цвет, цену и сроки изготовления.",
     "why": "Почему LIMONA?",
     "benefits": [
@@ -239,7 +242,8 @@ MARKET_COPY = {
     "catalog_description": "Каталог кровельных элементов и деталей из листового металла. Согласуйте размеры, стоимость и условия изготовления в Тбилиси."
   },
   "en": {
-    "title": "Custom roofing accessories and sheet metal components in Tbilisi | LIMONA",
+    "title": "Roofing Accessories & Sheet Metal in Tbilisi | LIMONA",
+    "meta_description": "Custom roofing accessories, rainwater gutters and downpipes made directly by our sheet metal workshop in Tbilisi, Georgia.",
     "intro": "Custom roofing accessories and sheet metal components directly from the manufacturer in Tbilisi. Contact us to discuss the shape, material, colour, price and production time.",
     "why": "Why LIMONA?",
     "benefits": [
@@ -343,11 +347,73 @@ def card(product, lang):
             "thickness": product.thickness, "colors": product.colors}
 
 
+def _json_ld(data):
+    return json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+
+
+def faq_json_ld(items):
+    return _json_ld({
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": q,
+                "acceptedAnswer": {"@type": "Answer", "text": a},
+            }
+            for q, a in items
+        ],
+    })
+
+
+def breadcrumb_json_ld(crumbs):
+    return _json_ld({
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": idx, "name": name, "item": url}
+            for idx, (name, url) in enumerate(crumbs, start=1)
+        ],
+    })
+
+
+def product_json_ld(item, lang, image_url, canonical_url):
+    data = {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": item["name"],
+        "description": (item["description"] or item["name"])[:300],
+        "category": item["category"],
+        "url": canonical_url,
+        "brand": {"@type": "Brand", "name": "LIMONA"},
+    }
+    if image_url:
+        data["image"] = image_url
+    if item["material"]:
+        data["material"] = item["material"]
+    price = item["price_per_meter"] if item["price_per_meter"] is not None else item["price_per_piece"]
+    if price is not None:
+        data["offers"] = {
+            "@type": "Offer",
+            "url": canonical_url,
+            "priceCurrency": "GEL",
+            "price": str(price),
+            "availability": "https://schema.org/InStock",
+            "seller": {"@id": public_url("/") + "#workshop"},
+        }
+    return _json_ld(data)
+
+
 def page(request, lang, template, suffix="", title=None, description=None, **extra):
     copy = COPY[lang]
     path = catalogue_path(lang, suffix)
+    default_og_image = public_url("/static/images/logo.jpg")
+    og_image = extra.pop("og_image", default_og_image)
+    og_type = extra.pop("og_type", "website")
+    json_ld_blocks = extra.pop("json_ld_blocks", [])
     context = {"language": lang, "copy": copy, "canonical": public_url(path),
-               "title": title or copy["title"], "description": description or copy["intro"],
+               "title": title or copy["title"], "description": description or copy.get("meta_description") or copy["intro"],
+               "og_image": og_image, "og_type": og_type, "json_ld_blocks": json_ld_blocks,
                "alternates": [{"lang": code, "path": catalogue_path(code, suffix),
                                "url": public_url(catalogue_path(code, suffix)), "label": label}
                               for code, label in (("ka", "ქართული"), ("ru", "Русский"), ("en", "English"))],
@@ -411,7 +477,8 @@ def public_categories(lang):
 @require_safe
 def home(request, lang="ka"):
     featured = [] if settings.LIMONA_DEV_MODE else [card(p, lang) for p in products().order_by("-featured", "position", "id")[:6]]
-    return page(request, lang, "public/home.html", cards=featured, category_links=public_categories(lang))
+    return page(request, lang, "public/home.html", cards=featured, category_links=public_categories(lang),
+                json_ld_blocks=[faq_json_ld(COPY[lang]["faq"])])
 
 
 @require_safe
@@ -446,11 +513,18 @@ def category_page(request, slug, lang="ka"):
     name = getattr(category, "name_" + lang)
     description = getattr(category, "description_" + lang).strip() or CATEGORY_DESCRIPTIONS.get(slug, {}).get(lang) or COPY[lang]["category_intro"]
     pagination = Paginator(products().filter(category=category), 18).get_page(request.GET.get("page"))
-    return page(request, lang, "public/category.html", "categories/" + slug + "/",
+    suffix = "categories/" + slug + "/"
+    crumbs = [
+        (COPY[lang]["nav_home"], public_url(HOME_PATHS[lang])),
+        (COPY[lang]["nav_products"], public_url(catalogue_path(lang, "products/"))),
+        (name, public_url(catalogue_path(lang, suffix))),
+    ]
+    return page(request, lang, "public/category.html", suffix,
                 title=name + " | LIMONA", description=(name + ". " + description)[:160],
                 category_name=name, category_description=description,
                 cards=[card(p,lang) for p in pagination], pagination=pagination,
-                analytics_page="catalogue", category_links=public_categories(lang))
+                analytics_page="catalogue", category_links=public_categories(lang),
+                json_ld_blocks=[breadcrumb_json_ld(crumbs)])
 
 
 @require_safe
@@ -460,28 +534,67 @@ def product(request, slug, lang="ka"):
     gallery = [{"url": "/gallery-photo/" + str(photo.pk) + "/", "alt": getattr(photo, "alt_" + lang) or item["name"]}
                for photo in p.gallery.defer("photo_data").all()[:12]]
     gallery = [photo for photo in gallery if photo["url"] != item["image"]]
-    return page(request, lang, "public/product.html", "products/" + p.slug + "/",
-                title=item["name"] + " | LIMONA", description=item["description"][:160], item=item, gallery=gallery, profile=p.profile, profile_dimensions=configuration(p, lang), preview_swatches=SWATCHES)
+    suffix = "products/" + p.slug + "/"
+    canonical_url = public_url(catalogue_path(lang, suffix))
+    og_image = public_url(item["image"]) if item["image"].startswith("/") else (item["image"] or public_url("/static/images/logo.jpg"))
+    crumbs = [
+        (COPY[lang]["nav_home"], public_url(HOME_PATHS[lang])),
+        (COPY[lang]["nav_products"], public_url(catalogue_path(lang, "products/"))),
+        (item["category"], public_url(item["category_url"])),
+        (item["name"], canonical_url),
+    ]
+    return page(request, lang, "public/product.html", suffix,
+                title=item["name"] + " | LIMONA", description=item["description"][:160], item=item, gallery=gallery,
+                profile=p.profile, profile_dimensions=configuration(p, lang), preview_swatches=SWATCHES,
+                og_image=og_image, og_type="product",
+                json_ld_blocks=[product_json_ld(item, lang, og_image, canonical_url), breadcrumb_json_ld(crumbs)])
 
 
 @require_safe
 def robots_txt(request):
     body = "User-agent: *\nDisallow: /\n"
     if settings.PUBLIC_INDEXING_ENABLED:
-        body = "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /survey/\nDisallow: /analytics/\nDisallow: /mcp\nSitemap: " + public_url("/sitemap.xml") + "\n"
+        body = (
+            "User-agent: *\nAllow: /\n"
+            "Disallow: /admin/\n"
+            "Disallow: /staff/\n"
+            "Disallow: /workshop/\n"
+            "Disallow: /offer/\n"
+            "Disallow: /calculator-contact/\n"
+            "Disallow: /survey/\n"
+            "Disallow: /analytics/\n"
+            "Disallow: /mcp\n"
+            "Disallow: /mcp/\n"
+            "Sitemap: " + public_url("/sitemap.xml") + "\n"
+        )
     return HttpResponse(body, content_type="text/plain")
 
 
 @require_safe
 def sitemap_xml(request):
-    root = Element("urlset", {"xmlns": "http://www.sitemaps.org/schemas/sitemap/0.9"})
+    root = Element("urlset", {
+        "xmlns": "http://www.sitemaps.org/schemas/sitemap/0.9",
+        "xmlns:xhtml": "http://www.w3.org/1999/xhtml",
+    })
     if settings.PUBLIC_INDEXING_ENABLED:
         suffixes = [""] + (["products/", "roof-builder/"] if products().exists() else [])
         suffixes += ["products/" + slug + "/" for slug in products().values_list("slug", flat=True)]
         suffixes += ["categories/" + slug + "/" for slug in CatalogueCategory.objects.filter(active=True, catalogueproduct__published=True).order_by().values_list("slug", flat=True).distinct()]
         for suffix in suffixes:
             for lang in HOME_PATHS:
-                SubElement(SubElement(root, "url"), "loc").text = public_url(catalogue_path(lang, suffix))
+                url_el = SubElement(root, "url")
+                SubElement(url_el, "loc").text = public_url(catalogue_path(lang, suffix))
+                for alt_lang in HOME_PATHS:
+                    SubElement(url_el, "xhtml:link", {
+                        "rel": "alternate",
+                        "hreflang": alt_lang,
+                        "href": public_url(catalogue_path(alt_lang, suffix)),
+                    })
+                SubElement(url_el, "xhtml:link", {
+                    "rel": "alternate",
+                    "hreflang": "x-default",
+                    "href": public_url(catalogue_path("ka", suffix)),
+                })
     return HttpResponse(tostring(root, encoding="utf-8", xml_declaration=True), content_type="application/xml")
 
 
@@ -511,7 +624,7 @@ def photo(request, slug):
     etag = quote_etag(hashlib.sha256(data).hexdigest())
     response = HttpResponseNotModified() if request.headers.get("If-None-Match") == etag else HttpResponse(data, content_type="image/jpeg")
     response["ETag"] = etag
-    response["Cache-Control"] = "public, max-age=300"
+    response["Cache-Control"] = "public, max-age=86400, stale-while-revalidate=604800"
     response["X-Content-Type-Options"] = "nosniff"
     return response
 
@@ -527,6 +640,6 @@ def gallery_photo(request, photo_id):
     etag = quote_etag(hashlib.sha256(data).hexdigest())
     response = HttpResponseNotModified() if request.headers.get("If-None-Match") == etag else HttpResponse(data, content_type="image/jpeg")
     response["ETag"] = etag
-    response["Cache-Control"] = "public, max-age=300"
+    response["Cache-Control"] = "public, max-age=86400, stale-while-revalidate=604800"
     response["X-Content-Type-Options"] = "nosniff"
     return response
