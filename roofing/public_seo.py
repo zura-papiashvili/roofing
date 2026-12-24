@@ -505,6 +505,14 @@ def catalogue(request, lang="ka"):
                 querystring=params.urlencode())
 
 
+def _truncate_meta(text, limit=155):
+    text = " ".join((text or "").split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0].rstrip(" ,.;:—-")
+    return (cut + "…") if cut else text[:limit]
+
+
 @require_safe
 def category_page(request, slug, lang="ka"):
     if settings.LIMONA_DEV_MODE:
@@ -520,7 +528,7 @@ def category_page(request, slug, lang="ka"):
         (name, public_url(catalogue_path(lang, suffix))),
     ]
     return page(request, lang, "public/category.html", suffix,
-                title=name + " | LIMONA", description=(name + ". " + description)[:160],
+                title=name + " | LIMONA", description=_truncate_meta(name + ". " + description),
                 category_name=name, category_description=description,
                 cards=[card(p,lang) for p in pagination], pagination=pagination,
                 analytics_page="catalogue", category_links=public_categories(lang),
@@ -544,7 +552,7 @@ def product(request, slug, lang="ka"):
         (item["name"], canonical_url),
     ]
     return page(request, lang, "public/product.html", suffix,
-                title=item["name"] + " | LIMONA", description=item["description"][:160], item=item, gallery=gallery,
+                title=item["name"] + " | LIMONA", description=_truncate_meta(item["description"]), item=item, gallery=gallery,
                 profile=p.profile, profile_dimensions=configuration(p, lang), preview_swatches=SWATCHES,
                 og_image=og_image, og_type="product",
                 json_ld_blocks=[product_json_ld(item, lang, og_image, canonical_url), breadcrumb_json_ld(crumbs)])
