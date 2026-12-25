@@ -430,6 +430,38 @@ def product_json_ld(item, lang, image_url, canonical_url, category_slug=None):
             "itemCondition": "https://schema.org/NewCondition",
             "availability": "https://schema.org/InStock",
             "seller": {"@id": public_url("/") + "#workshop"},
+            "hasMerchantReturnPolicy": {
+                "@type": "MerchantReturnPolicy",
+                "applicableCountry": "GE",
+                "returnPolicyCategory": "https://schema.org/MerchantReturnNotPermitted",
+            },
+            "shippingDetails": {
+                "@type": "OfferShippingDetails",
+                "shippingRate": {
+                    "@type": "MonetaryAmount",
+                    "value": "0",
+                    "currency": "GEL",
+                },
+                "shippingDestination": {
+                    "@type": "DefinedRegion",
+                    "addressCountry": "GE",
+                },
+                "deliveryTime": {
+                    "@type": "ShippingDeliveryTime",
+                    "handlingTime": {
+                        "@type": "QuantitativeValue",
+                        "minValue": 1,
+                        "maxValue": 5,
+                        "unitCode": "DAY",
+                    },
+                    "transitTime": {
+                        "@type": "QuantitativeValue",
+                        "minValue": 0,
+                        "maxValue": 2,
+                        "unitCode": "DAY",
+                    },
+                },
+            },
         }
     return _json_ld(data)
 
@@ -476,6 +508,23 @@ CATEGORY_COPY = {
 }
 for lang, category_copy in CATEGORY_COPY.items():
     COPY[lang].update(category_copy)
+
+POLICY_COPY = {
+    "ka": {
+        "policy_heading": "მიწოდება და დაბრუნება",
+        "policy_text": "თბილისში საწარმოდან გატანა უფასოა (დავით გურამიშვილის გამზირი 188 ე). მიტანა საქართველოში ხორციელდება წინასწარი შეთანხმებით. სტანდარტული დამზადების ვადაა 1–5 სამუშაო დღე. ინდივიდუალური ზომით დამზადებული ნაწარმი დაბრუნებას არ ექვემდებარება (ქარხნული წუნის გარდა).",
+    },
+    "ru": {
+        "policy_heading": "Доставка и возврат",
+        "policy_text": "Самовывоз из цеха в Тбилиси бесплатный (проспект Давида Гурамишвили, 188 Е). Доставка по Грузии — по предварительному согласованию. Стандартный срок изготовления — 1–5 рабочих дней. Изделия по индивидуальным размерам возврату не подлежат (кроме производственного брака).",
+    },
+    "en": {
+        "policy_heading": "Delivery & returns",
+        "policy_text": "Workshop pickup in Tbilisi is free (188 E David Guramishvili Avenue). Delivery across Georgia is available by prior arrangement. Standard lead time is 1–5 business days. Custom-made components manufactured to your dimensions are non-returnable (except in case of a manufacturing defect).",
+    },
+}
+for lang, policy_copy in POLICY_COPY.items():
+    COPY[lang].update(policy_copy)
 
 
 CATEGORY_DESCRIPTIONS = {

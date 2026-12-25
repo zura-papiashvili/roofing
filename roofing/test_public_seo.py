@@ -186,4 +186,10 @@ class PublicSeoTests(TestCase):
         priced = json.loads(product_json_ld({**base, "slug": "window-sill", "price_per_meter": "12.50"}, "ka", "", "https://limona.ge/products/window-sill/", "other-metal"))
         self.assertEqual(priced["sku"], "window-sill")
         self.assertEqual(priced["offers"]["itemCondition"], "https://schema.org/NewCondition")
+        self.assertEqual(priced["offers"]["hasMerchantReturnPolicy"]["applicableCountry"], "GE")
+        self.assertEqual(priced["offers"]["hasMerchantReturnPolicy"]["returnPolicyCategory"], "https://schema.org/MerchantReturnNotPermitted")
+        self.assertEqual(priced["offers"]["shippingDetails"]["shippingDestination"]["addressCountry"], "GE")
+        self.assertEqual(priced["offers"]["shippingDetails"]["shippingRate"]["currency"], "GEL")
+        self.assertEqual(priced["offers"]["shippingDetails"]["deliveryTime"]["handlingTime"]["minValue"], 1)
+        self.assertEqual(priced["offers"]["shippingDetails"]["deliveryTime"]["handlingTime"]["maxValue"], 5)
 
