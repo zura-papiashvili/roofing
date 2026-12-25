@@ -377,16 +377,45 @@ def breadcrumb_json_ld(crumbs):
     })
 
 
-def product_json_ld(item, lang, image_url, canonical_url):
+GOOGLE_PRODUCT_CATEGORIES = {
+    "roof-details": "Hardware > Building Materials > Roofing",
+    "rainwater": "Hardware > Building Materials > Gutters",
+    "other-metal": "Hardware > Building Materials",
+}
+
+GOOGLE_PRODUCT_SLUG_CATEGORIES = {
+    "ridge": "Hardware > Building Materials > Roof Flashings",
+    "valley": "Hardware > Building Materials > Roof Flashings",
+    "verge": "Hardware > Building Materials > Roof Flashings",
+    "eaves": "Hardware > Building Materials > Roof Flashings",
+    "parapet": "Hardware > Building Materials > Roof Flashings",
+    "gutter": "Hardware > Building Materials > Gutters",
+    "gutter-end": "Hardware > Building Materials > Gutter Accessories",
+    "gutter-bracket": "Hardware > Building Materials > Gutter Accessories",
+    "gutter-corner": "Hardware > Building Materials > Gutter Accessories",
+    "funnel": "Hardware > Building Materials > Gutter Accessories",
+    "elbow": "Hardware > Building Materials > Gutter Accessories",
+    "pipe-bracket": "Hardware > Building Materials > Gutter Accessories",
+}
+
+
+def product_json_ld(item, lang, image_url, canonical_url, category_slug=None):
     data = {
         "@context": "https://schema.org",
         "@type": "Product",
         "name": item["name"],
         "description": (item["description"] or item["name"])[:300],
-        "category": item["category"],
         "url": canonical_url,
         "brand": {"@type": "Brand", "name": "LIMONA"},
     }
+    if item.get("slug"):
+        data["sku"] = item["slug"]
+    google_category = (
+        GOOGLE_PRODUCT_SLUG_CATEGORIES.get(item.get("slug"))
+        or GOOGLE_PRODUCT_CATEGORIES.get(category_slug)
+    )
+    if google_category:
+        data["category"] = google_category
     if image_url:
         data["image"] = image_url
     if item["material"]:
@@ -398,6 +427,7 @@ def product_json_ld(item, lang, image_url, canonical_url):
             "url": canonical_url,
             "priceCurrency": "GEL",
             "price": str(price),
+            "itemCondition": "https://schema.org/NewCondition",
             "availability": "https://schema.org/InStock",
             "seller": {"@id": public_url("/") + "#workshop"},
         }
@@ -556,7 +586,7 @@ def product(request, slug, lang="ka"):
                 title=item["name"] + " | LIMONA", description=_truncate_meta(item["description"]), item=item, gallery=gallery,
                 profile=p.profile, profile_dimensions=configuration(p, lang), preview_swatches=SWATCHES,
                 og_image=og_image, og_type="product", indexable=settings.PUBLIC_INDEXING_ENABLED,
-                json_ld_blocks=[product_json_ld(item, lang, og_image, canonical_url), breadcrumb_json_ld(crumbs)])
+                json_ld_blocks=[product_json_ld(item, lang, og_image, canonical_url, p.category.slug), breadcrumb_json_ld(crumbs)])
 
 
 @require_safe

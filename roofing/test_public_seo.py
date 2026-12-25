@@ -162,3 +162,28 @@ class PublicSeoTests(TestCase):
             self.assertContains(detail, 'id="unit-estimate"')
             self.assertContains(detail, 'data-price="12.50"')
             self.assertNotContains(detail, 'value="piece"')
+
+    def test_product_json_ld_category(self):
+        import json
+        from .public_seo import product_json_ld
+
+        base = {"name": "Window sill", "description": "Exterior sill", "material": "", "price_per_meter": None, "price_per_piece": None}
+        # Unknown category is omitted rather than sending localized free text
+        unknown = json.loads(product_json_ld({**base, "slug": "custom-item"}, "ka", "", "https://limona.ge/products/custom-item/", "test"))
+        self.assertNotIn("category", unknown)
+        # Known category slug maps to official Google Product Taxonomy path
+        sill = json.loads(product_json_ld({**base, "slug": "window-sill"}, "ka", "", "https://limona.ge/products/window-sill/", "other-metal"))
+        self.assertEqual(sill["category"], "Hardware > Building Materials")
+        # Known product slug overrides category with more specific taxonomy path
+        gutter = json.loads(product_json_ld({**base, "slug": "gutter"}, "ka", "", "https://limona.ge/products/gutter/", "rainwater"))
+        self.assertEqual(gutter["category"], "Hardware > Building Materials > Gutters")
+        ridge = json.loads(product_json_ld({**base, "slug": "ridge"}, "ru", "", "https://limona.ge/ru/products/ridge/", "roof-details"))
+        self.assertEqual(ridge["category"], "Hardware > Building Materials > Roof Flashings")
+        bracket = json.loads(product_json_ld({**base, "slug": "gutter-bracket"}, "en", "", "https://limona.ge/en/products/gutter-bracket/", "rainwater"))
+        self.assertEqual(bracket["category"], "Hardware > Building Materials > Gutter Accessories")
+        self.assertEqual(bracket["sku"], "gutter-bracket")
+        # Priced product includes itemCondition in offers
+        priced = json.loads(product_json_ld({**base, "slug": "window-sill", "price_per_meter": "12.50"}, "ka", "", "https://limona.ge/products/window-sill/", "other-metal"))
+        self.assertEqual(priced["sku"], "window-sill")
+        self.assertEqual(priced["offers"]["itemCondition"], "https://schema.org/NewCondition")
+
