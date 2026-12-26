@@ -13,7 +13,7 @@ assert.ok(E.measure({...d,type:'cross'}).valley>0);
 const slugs=['ridge','valley','verge','eaves','parapet','gutter','pipe','elbow','funnel','gutter-end','gutter-bracket','gutter-corner','pipe-bracket','chimney-cap','window-sill','vent-cap','custom'];
 const validate=mesh=>{assert.ok(mesh.length);for(const f of mesh){assert.ok(f.p.length>=3);for(const p of f.p)assert.ok(p.every(Number.isFinite));assert.match(f.c,/^#[0-9a-fA-F]{6}$/)}};
 const parts=Object.fromEntries(slugs.map(s=>[s,{on:true,qty:1,color:'#a5a8a7'}]));
-for(const type of ['shed','gable','hip','cross'])for(const dims of [d,{...d,length:6,width:10},{...d,length:60,width:60,pitch:60,height:12,overhang:1.5}]){let model={...dims,type};validate(E.roofMesh(model,parts));assert.ok(Object.values(E.measure(model)).every(x=>Number.isFinite(x)&&x>=0));}
+for(const type of ['shed','gable','hip','cross'])for(const dims of [d,{...d,length:6,width:10},{...d,length:60,width:60,pitch:60,height:12,overhang:1.5}]){let model={...dims,type};validate(E.roofMesh(model,parts));const m=E.measure(model);assert.ok(m.plans && typeof m.plans==='object');assert.ok(Object.entries(m).filter(([k])=>k!=='plans').every(([,x])=>Number.isFinite(x)&&x>=0));}
 assert.equal(new Set(slugs.map(s=>JSON.stringify(E.productMesh(s)))).size,17);
 for(const slug of slugs)validate(E.productMesh(slug,'#5e202c'));
 console.log('Roof geometry, quantities and 17 technical models passed.');

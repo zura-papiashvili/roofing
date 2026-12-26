@@ -51,12 +51,17 @@ class LimonaAdmin(admin.AdminSite):
             }
         if request.user.has_perm("store.view_workshoporder") or request.user.has_perm("store.change_workshoporder"):
             orders = WorkshopOrder.objects.exclude(status=WorkshopOrder.Status.CANCELLED)
-            context["orders"] = {"open":orders.exclude(status=WorkshopOrder.Status.DELIVERED).count(),
-                "ready":orders.filter(status=WorkshopOrder.Status.READY).count(),
-                "overdue":orders.filter(due_date__lt=today).exclude(status=WorkshopOrder.Status.DELIVERED).count()}
+            context["orders"] = orders.aggregate(
+                open=Count("id", filter=~Q(status=WorkshopOrder.Status.DELIVERED)),
+                ready=Count("id", filter=Q(status=WorkshopOrder.Status.READY)),
+                overdue=Count("id", filter=Q(due_date__lt=today) & ~Q(status=WorkshopOrder.Status.DELIVERED)),
+            )
         if request.user.has_perm("store.view_workshopvisit") or request.user.has_perm("store.change_workshopvisit"):
             visits = WorkshopVisit.objects.filter(created_at__date__gte=today-timedelta(days=29),created_at__date__lte=today)
-            context["visits"] = {"total":visits.count(),"ordered":visits.filter(ordered=True).count()}
+            context["visits"] = visits.aggregate(
+                total=Count("id"),
+                ordered=Count("id", filter=Q(ordered=True)),
+            )
             labels = dict(WorkshopVisit._meta.get_field("source").choices)
             context["visit_sources"] = [
                 {"label": labels.get(row["source"], "უცნობი"), "visits": row["visits"], "orders": row["orders"],

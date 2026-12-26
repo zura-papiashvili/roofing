@@ -669,8 +669,13 @@ def sitemap_xml(request):
         "xmlns:xhtml": "http://www.w3.org/1999/xhtml",
     })
     if settings.PUBLIC_INDEXING_ENABLED:
-        suffixes = [""] + (["products/", "roof-builder/"] if products().exists() else [])
-        suffixes += ["products/" + slug + "/" for slug in products().values_list("slug", flat=True)]
+        product_slugs = list(
+            CatalogueProduct.objects.filter(published=True, category__active=True)
+            .order_by()
+            .values_list("slug", flat=True)
+        )
+        suffixes = [""] + (["products/", "roof-builder/"] if product_slugs else [])
+        suffixes += ["products/" + slug + "/" for slug in product_slugs]
         suffixes += ["categories/" + slug + "/" for slug in CatalogueCategory.objects.filter(active=True, catalogueproduct__published=True).order_by().values_list("slug", flat=True).distinct()]
         for suffix in suffixes:
             for lang in HOME_PATHS:
@@ -696,7 +701,7 @@ class PublicIndexingMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
-        if response.headers.get("X-Robots-Tag") == "noindex, nofollow":
+        if "noindex" in response.headers.get("X-Robots-Tag", "").lower():
             return response
         if settings.PUBLIC_INDEXING_ENABLED and 300 <= response.status_code < 400:
             return response

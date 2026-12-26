@@ -67,6 +67,14 @@ class PublicSeoTests(TestCase):
         self.assertEqual(self.client.get("/").headers["X-Robots-Tag"], "noindex, follow")
         self.assertContains(self.client.get("/robots.txt"), "Disallow: /")
         self.assertNotContains(self.client.get("/sitemap.xml"), "<loc>")
+        from django.http import HttpResponse
+        from .public_seo import PublicIndexingMiddleware
+        def private_view(request):
+            resp = HttpResponse("private", content_type="text/html")
+            resp["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+            return resp
+        middleware = PublicIndexingMiddleware(private_view)
+        self.assertEqual(middleware(None).headers["X-Robots-Tag"], "noindex, nofollow, noarchive")
 
     def test_admin_and_legacy(self):
         self.assertEqual(self.client.get("/admin/").status_code, 302)

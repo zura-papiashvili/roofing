@@ -118,9 +118,10 @@ def make_pdf(data):
     out = BytesIO()
     doc = SimpleDocTemplate(out, pagesize=A4, rightMargin=36, leftMargin=36,
                             topMargin=36, bottomMargin=42, title=data["number"], author="LIMONA")
+    from django.utils import timezone
     story = [Paragraph("LIMONA", title), p("სახურავის აქსესუარები / limona.ge"),
              Spacer(1, 14), p("კომერციული შეთავაზება " + data["number"]),
-             p(data["customer_name"]), p(data["created_at"].strftime("%d.%m.%Y"))]
+             p(data["customer_name"]), p(timezone.localtime(data["created_at"]).strftime("%d.%m.%Y"))]
     if data["draft"]:
         story.append(p("საორიენტაციო მონახაზი"))
     for group in data["groups"]:

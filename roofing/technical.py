@@ -94,7 +94,9 @@ def handle(request, key):
         card = get_object_or_404(TechnicalCard, product=p)
         if not card.photo:
             raise Http404
-        return HttpResponse(bytes(card.photo), content_type="image/jpeg")
+        response = HttpResponse(bytes(card.photo), content_type="image/jpeg")
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
     if request.method == "POST":
         p = get_object_or_404(products, slug=request.POST.get("slug"))
         action = request.POST.get("action")
