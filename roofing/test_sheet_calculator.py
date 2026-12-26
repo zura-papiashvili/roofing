@@ -109,11 +109,15 @@ class SheetViews(TestCase):
         self.assertTrue(result.context["quote_link"].startswith("/en/quote/ridge/?"))
         form = self.client.get(result.context["quote_link"]).context["form"]
         self.assertEqual(form.initial["dim_c"], 120)
-        self.assertEqual(form.initial["dim_length"], 2000)
+        self.assertEqual(form.initial["dim_length"], 3000)
         self.assertEqual(form.initial["quantity"], 3)
         for bad in ({"a":"241"}, {"sheet":"x"}, {"profile":"flat"}, {"length":"2200"}):
             params = {**args, **bad}
-            self.assertIsNone(self.client.get(path, params).context["quote_link"])
+            if "length" in bad:
+                # Ridge uses fixed 3000 mm stock length; calculator falls back to 3000 mm, quote rejects invalid length.
+                self.assertEqual(self.client.get(path, params).context["selection"].dimensions["length"], 3000)
+            else:
+                self.assertIsNone(self.client.get(path, params).context["quote_link"])
             self.assertEqual(self.client.get("/en/quote/ridge/", params).context["form"].initial, {})
 
     def test_complex_component_only_offers_material(self):

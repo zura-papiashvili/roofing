@@ -47,8 +47,8 @@ class McpTests(TestCase):
         self.assertEqual(self.exchange(client_id,code).status_code,400)
         self.assertEqual(self.rpc("initialize",{"protocolVersion":"2025-06-18"},access).json()["result"]["protocolVersion"],"2025-06-18")
         tools=self.rpc("tools/list",token=access).json()["result"]["tools"]
-        self.assertEqual(len(tools),20)
-        self.assertEqual(sum(t["annotations"]["readOnlyHint"] for t in tools),10)
+        self.assertEqual(len(tools),26)
+        self.assertEqual(sum(t["annotations"]["readOnlyHint"] for t in tools),14)
         self.assertEqual(self.rpc("tools/call",{"name":"record_workshop_visit","arguments":{"source":"google","ordered":True}},access).status_code,403)
         survey=CraftsmanSurvey.objects.create(label="Test",submitted_at=timezone.now(),answers={"products":[{"name":"Test ridge","meter":"12.50"}]})
         result=self.rpc("tools/call",{"name":"get_craftsman_survey","arguments":{"survey_id":survey.pk}},access).json()["result"]
